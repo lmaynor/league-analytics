@@ -193,7 +193,7 @@ code { font: 13px var(--font-mono); background: var(--color-paper-3); padding: 1
   select { min-height: 44px; }
   .cat { min-height: 44px; }
   .sw { min-height: 44px; }
-  button.pill { min-height: 44px; padding: 3px 16px; }
+  .pill-btn { min-height: 44px; padding: 3px 16px; }
   .tr-player { min-height: 44px; }
   .tr-player input[type="checkbox"] { width: 20px; height: 20px; }
 }
@@ -755,4 +755,6 @@ td.trail { padding-top: 4px; padding-bottom: 4px; }
   .pill, .outcome-pill { font-size: 12px; }
   .receipt-top { flex-direction: column; align-items: stretch; }
   .receipt-top .pill-btn { width: 100%; justify-content: center; }
+  .top { flex-wrap: wrap; }
+  .tools { flex-basis: 100%; justify-content: flex-end; }
 }
