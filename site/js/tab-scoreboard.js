@@ -177,6 +177,20 @@ function weeklyRecap() {
     }));
   }
 
+  // Miracle Stat: the single-game line most unlikely for the player who produced it
+  const miracle = awardObj?.miracle;
+  if (miracle) {
+    const nouns = { PTS: "points", REB: "rebounds", AST: "assists", STL: "steals", BLK: "blocks", "3PM": "threes" };
+    cards.push(makeAwardCard({
+      badge: "✨ Miracle Stat",
+      badgeClass: "good",
+      metric: `${miracle.value} ${miracle.cat}`,
+      title: miracle.name,
+      subtitle: `${miracle.owner} · ${miracle.team}`,
+      narrative: `Put up ${miracle.value} ${nouns[miracle.cat]} in a single game, ${miracle.z} standard deviations above his ${miracle.avg} per-game average this season${miracle.season_high ? ", a season high" : ""}.`
+    }));
+  }
+
   // Biggest Throw: largest win-probability drop
   const drama = S.collapse?.seasons?.[currSeason]?.[String(S.week)];
   if (drama) {

@@ -4,6 +4,9 @@ Each starter-game is scored against the season's average starter-game, stat by s
 count against), and a player's week is the sum over his starts. The award goes to the lowest total
 among players with at least two starts who did not miss a starter game that week and carry no
 injury flag. Weeks still in progress are left out so an award cannot change.
+
+The same pass also finds the week's miracle stat: the single-game line most unlikely for the
+player who produced it, measured against his own games earlier that season.
 """
 import json
 
@@ -16,6 +19,42 @@ STATS = ["0", "1", "2", "3", "6", "11", "13", "14", "15", "16", "17"]
 SIGN = np.array([-1 if k == "11" else 1 for k in STATS])
 MIN_STARTS = 2
 HEALTHY = (None, "ACTIVE", "NORMAL")
+
+
+# Counting cats a miracle can come from, with the raw single-game floor a line must clear.
+MIRACLE_CATS = {"0": ("PTS", 35), "6": ("REB", 17), "3": ("AST", 12),
+                "2": ("STL", 5), "1": ("BLK", 5), "17": ("3PM", 7)}
+MIRACLE_MIN_BASELINE = 8   # prior games that season before the line counts as unlikely
+MIRACLE_SD_FLOOR = 0.6     # keeps a 0.2-a-game shot blocker from posting an infinite z
+
+
+def miracle_for_week(played, a, b, teams):
+    """played: (sp, tid, pid, name, stats) for every played starter game of the season.
+
+    The winner is the game inside sp a..b whose line in one counting cat sits the most
+    standard deviations above that player's own mean in games before the week, among
+    lines that clear the cat floor with at least MIRACLE_MIN_BASELINE prior games.
+    """
+    best = None
+    for sp, tid, pid, name, st in played:
+        if not (a <= sp <= b):
+            continue
+        base = [g[4] for g in played if g[2] == pid and g[0] < a]
+        if len(base) < MIRACLE_MIN_BASELINE:
+            continue
+        for sid, (label, floor) in MIRACLE_CATS.items():
+            v = st[sid]
+            if v < floor:
+                continue
+            arr = np.array([g[sid] for g in base], float)
+            mu = float(arr.mean())
+            z = (v - mu) / max(float(arr.std()), MIRACLE_SD_FLOOR)
+            if best is None or z > best["z"]:
+                t = teams[int(tid)]
+                best = {"name": name, "owner": t["owner_name"], "team": t["name"],
+                        "cat": label, "value": int(v), "avg": round(mu, 1),
+                        "z": round(float(z), 1), "season_high": bool(v > arr.max())}
+    return best
 
 
 def build_season(season, data, rows, teams, days, games):
@@ -56,12 +95,16 @@ def build_season(season, data, rows, teams, days, games):
         best_score, best_pid, best_v = max(cands, key=lambda c: c[0])
         t = teams[int(v["tid"])]
         bt = teams[int(best_v["tid"])]
-        out[str(mp)] = {
+        entry = {
             "name": v["name"], "owner": t["owner_name"], "team": t["name"],
             "starts": v["starts"], "score": round(score, 1),
             "worst": {"name": v["name"], "owner": t["owner_name"], "team": t["name"], "starts": v["starts"], "score": round(score, 1)},
             "best": {"name": best_v["name"], "owner": bt["owner_name"], "team": bt["name"], "starts": best_v["starts"], "score": round(best_score, 1)},
         }
+        miracle = miracle_for_week([(l[0], l[1], l[2], l[3], l[5]) for l in played], a, b, teams)
+        if miracle:
+            entry["miracle"] = miracle
+        out[str(mp)] = entry
     return out
 
 
