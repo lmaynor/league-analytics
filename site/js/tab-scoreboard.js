@@ -198,12 +198,14 @@ function weeklyRecap() {
     cards.push(makeAwardCard({
       badge: "💥 Disaster Stat",
       badgeClass: "bad",
-      metric: disaster.cat === "TO" ? `${disaster.value} TO` : `${disaster.value} missed FT`,
+      metric: disaster.cat === "TO" ? `${disaster.value} TO` : `${disaster.value} missed ${disaster.cat}`,
       title: disaster.name,
       subtitle: `${disaster.owner} · ${disaster.team}`,
       narrative: disaster.cat === "TO"
         ? `Committed ${disaster.value} turnovers in a single game, ${disaster.z} standard deviations above his ${disaster.avg} per-game average this season${worstClause}.`
-        : `Missed ${disaster.value} free throws in a single game (${disaster.detail} at the line), ${disaster.z} standard deviations above his ${disaster.avg} per-game average this season${worstClause}.`
+        : disaster.cat === "FT"
+          ? `Missed ${disaster.value} free throws in a single game (${disaster.detail} at the line), ${disaster.z} standard deviations above his ${disaster.avg} per-game average this season${worstClause}.`
+          : `Missed ${disaster.value} shots in a single game (${disaster.detail} from the field), ${disaster.z} standard deviations above his ${disaster.avg} per-game average this season${worstClause}.`
     }));
   }
 

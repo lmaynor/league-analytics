@@ -57,10 +57,13 @@ def miracle_for_week(played, a, b, teams):
     return best
 
 
-# The negative mirror: a turnover binge, or a night of missed free throws (id 16 minus id 15).
+# The negative mirror: a turnover binge, a night of missed free throws (id 16 minus id 15),
+# or a night of missed field goals (id 14 minus id 13) on real shooting volume.
 DISASTER_TO_FLOOR = 7
 DISASTER_FT_MISS_FLOOR = 6
 DISASTER_FT_MIN_ATTEMPTS = 8
+DISASTER_FG_MISS_FLOOR = 12
+DISASTER_FG_MIN_ATTEMPTS = 18
 
 
 def disaster_for_week(played, a, b, teams):
@@ -84,6 +87,10 @@ def disaster_for_week(played, a, b, teams):
         if miss >= DISASTER_FT_MISS_FLOOR and st["16"] >= DISASTER_FT_MIN_ATTEMPTS:
             cands.append(("FT", miss, np.array([g["16"] - g["15"] for g in base], float),
                           f"{int(st['15'])}-for-{int(st['16'])}"))
+        fg_miss = st["14"] - st["13"]
+        if fg_miss >= DISASTER_FG_MISS_FLOOR and st["14"] >= DISASTER_FG_MIN_ATTEMPTS:
+            cands.append(("FG", fg_miss, np.array([g["14"] - g["13"] for g in base], float),
+                          f"{int(st['13'])}-for-{int(st['14'])}"))
         for label, v, arr, detail in cands:
             mu = float(arr.mean())
             z = (v - mu) / max(float(arr.std()), MIRACLE_SD_FLOOR)

@@ -66,3 +66,16 @@ class TestDisaster(unittest.TestCase):
         played = [game(sp, 7, "Guard", **{"15": 0, "16": 1}) for sp in range(1, 11)]
         played.append(game(15, 7, "Guard", **{"15": 0, "16": 6}))  # 6 misses but only 6 attempts
         self.assertIsNone(disaster_for_week(played, 15, 21, TEAMS))
+
+    def test_field_goal_brick_night_wins_with_detail(self):
+        played = [game(sp, 7, "Chucker", **{"13": 8, "14": 15, "11": 1}) for sp in range(1, 11)]  # misses 7 a game
+        played.append(game(15, 7, "Chucker", **{"13": 5, "14": 24, "11": 1}))  # 19 misses, 5-for-24
+        d = disaster_for_week(played, 15, 21, TEAMS)
+        self.assertEqual(d["cat"], "FG")
+        self.assertEqual(d["value"], 19)
+        self.assertEqual(d["detail"], "5-for-24")
+
+    def test_low_volume_brick_night_ignored(self):
+        played = [game(sp, 7, "Guard", **{"13": 6, "14": 10}) for sp in range(1, 11)]
+        played.append(game(15, 7, "Guard", **{"13": 2, "14": 14}))  # 12 misses but only 14 attempts
+        self.assertIsNone(disaster_for_week(played, 15, 21, TEAMS))
