@@ -42,3 +42,27 @@ class TestMiracle(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+from features.lineup import disaster_for_week
+
+class TestDisaster(unittest.TestCase):
+    def test_turnover_binge_wins(self):
+        played = [game(sp, 7, "Guard", **{"11": 2}) for sp in range(1, 11)]
+        played.append(game(15, 7, "Guard", **{"11": 9}))
+        d = disaster_for_week(played, 15, 21, TEAMS)
+        self.assertEqual(d["cat"], "TO")
+        self.assertEqual(d["value"], 9)
+        self.assertTrue(d["season_worst"])
+
+    def test_free_throw_meltdown_wins_with_detail(self):
+        played = [game(sp, 7, "Big", **{"15": 5, "16": 6, "11": 1}) for sp in range(1, 11)]  # misses 1 a game
+        played.append(game(15, 7, "Big", **{"15": 3, "16": 11, "11": 1}))  # 8 misses, 3-for-11
+        d = disaster_for_week(played, 15, 21, TEAMS)
+        self.assertEqual(d["cat"], "FT")
+        self.assertEqual(d["value"], 8)
+        self.assertEqual(d["detail"], "3-for-11")
+
+    def test_low_attempt_free_throws_ignored(self):
+        played = [game(sp, 7, "Guard", **{"15": 0, "16": 1}) for sp in range(1, 11)]
+        played.append(game(15, 7, "Guard", **{"15": 0, "16": 6}))  # 6 misses but only 6 attempts
+        self.assertIsNone(disaster_for_week(played, 15, 21, TEAMS))

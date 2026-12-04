@@ -57,6 +57,46 @@ def miracle_for_week(played, a, b, teams):
     return best
 
 
+# The negative mirror: a turnover binge, or a night of missed free throws (id 16 minus id 15).
+DISASTER_TO_FLOOR = 7
+DISASTER_FT_MISS_FLOOR = 6
+DISASTER_FT_MIN_ATTEMPTS = 8
+
+
+def disaster_for_week(played, a, b, teams):
+    """Same shape as miracle_for_week, for the week's most unlikely bad line.
+
+    Candidates are a game at or above DISASTER_TO_FLOOR turnovers, or a game with at
+    least DISASTER_FT_MISS_FLOOR missed free throws on at least DISASTER_FT_MIN_ATTEMPTS
+    attempts. Each is scored against the player's own earlier games that season.
+    """
+    best = None
+    for sp, tid, pid, name, st in played:
+        if not (a <= sp <= b):
+            continue
+        base = [g[4] for g in played if g[2] == pid and g[0] < a]
+        if len(base) < MIRACLE_MIN_BASELINE:
+            continue
+        cands = []
+        if st["11"] >= DISASTER_TO_FLOOR:
+            cands.append(("TO", st["11"], np.array([g["11"] for g in base], float), None))
+        miss = st["16"] - st["15"]
+        if miss >= DISASTER_FT_MISS_FLOOR and st["16"] >= DISASTER_FT_MIN_ATTEMPTS:
+            cands.append(("FT", miss, np.array([g["16"] - g["15"] for g in base], float),
+                          f"{int(st['15'])}-for-{int(st['16'])}"))
+        for label, v, arr, detail in cands:
+            mu = float(arr.mean())
+            z = (v - mu) / max(float(arr.std()), MIRACLE_SD_FLOOR)
+            if best is None or z > best["z"]:
+                t = teams[int(tid)]
+                best = {"name": name, "owner": t["owner_name"], "team": t["name"],
+                        "cat": label, "value": int(v), "avg": round(mu, 1),
+                        "z": round(float(z), 1), "season_worst": bool(v > arr.max())}
+                if detail:
+                    best["detail"] = detail
+    return best
+
+
 def build_season(season, data, rows, teams, days, games):
     """games: {(scoring period, NBA team id)} for every NBA game, so a benched day without a game is not a miss."""
     lines = []  # (sp, team, player, name, slot, played, stats, injury)
@@ -101,9 +141,13 @@ def build_season(season, data, rows, teams, days, games):
             "worst": {"name": v["name"], "owner": t["owner_name"], "team": t["name"], "starts": v["starts"], "score": round(score, 1)},
             "best": {"name": best_v["name"], "owner": bt["owner_name"], "team": bt["name"], "starts": best_v["starts"], "score": round(best_score, 1)},
         }
-        miracle = miracle_for_week([(l[0], l[1], l[2], l[3], l[5]) for l in played], a, b, teams)
+        slim = [(l[0], l[1], l[2], l[3], l[5]) for l in played]
+        miracle = miracle_for_week(slim, a, b, teams)
         if miracle:
             entry["miracle"] = miracle
+        disaster = disaster_for_week(slim, a, b, teams)
+        if disaster:
+            entry["disaster"] = disaster
         out[str(mp)] = entry
     return out
 
