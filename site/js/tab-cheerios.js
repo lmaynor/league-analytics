@@ -1,11 +1,20 @@
 /* Red Cheerios: what each week would have looked like if no starter had missed a game */
 function cheerios() {
   const A = S.cheerios?.seasons || {};
-  const years = Object.keys(A).sort();
+  const years = (S.meta?.seasons || []).map(String).sort();
   if (!years.length) { panel().innerHTML = `<div class="empty"><h1>No Red Cheerios Yet</h1><p>This view needs daily rosters, which the nightly refresh collects.</p></div>`; return; }
-  if (S.season && A[String(S.season)]) S.regYear = String(S.season);
-  if (!S.regYear || !A[S.regYear]) S.regYear = A[String(S.meta.current)] ? String(S.meta.current) : years[years.length - 1];
+  if (S.season && years.includes(String(S.season))) S.regYear = String(S.season);
+  if (!S.regYear || !years.includes(S.regYear)) S.regYear = years.includes(String(S.meta.current)) ? String(S.meta.current) : years[years.length - 1];
   const a = A[S.regYear];
+  if (!a?.teams) {  // only the boot slice (or nothing) is here so far: fetch this season's full file
+    if (!cheeriosDone[S.regYear]) {
+      loadCheerios(S.regYear).then(() => { if (S.tab === "teams" && subTab("teams", "categories") === "cheerios") render(); });
+      panel().innerHTML = `<h1>Red Cheerios</h1><div class="sub">Loading…</div>`;
+    } else {
+      panel().innerHTML = `<div class="empty"><h1>No Red Cheerios Yet</h1><p>This view needs daily rosters, which the nightly refresh collects.</p></div>`;
+    }
+    return;
+  }
   const rec = (r) => `${r[0]}-${r[1]}${r[2] ? `-${r[2]}` : ""}`;
   const seg = `<div class="toolbar"><div class="seg">${[...years].reverse().map((y) => `<button class="${y === S.regYear ? "on" : ""}" onclick="S.regYear='${y}';cheerios()">${y}</button>`).join("")}</div></div>`;
   panel().innerHTML = `<h1>Red Cheerios</h1>

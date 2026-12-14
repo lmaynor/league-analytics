@@ -51,10 +51,59 @@ function subnav(tab, items) {
 }
 window.setSub = (tab, sub) => { S.sub[tab] = sub; store.set("sub-" + tab, sub); location.hash = tab + "/" + sub; render(); };
 
-async function loadSeason() {
-  if (!S.seasons[S.season]) S.seasons[S.season] = await j(`data/season_${S.season}.json`);
+async function loadSeason(bust) {
+  if (!S.seasons[S.season] || bust) S.seasons[S.season] = await j(`data/season_${S.season}.json${bust ? "?t=" + Date.now() : ""}`);
 }
 const D = () => S.seasons[S.season];
+
+/* Lazy data: boot.json carries the first screen (meta, live, current season, and the
+   current week's slices of cheerios, swaps and race). Everything else loads on idle
+   after first paint, or on demand when a tab needs it. */
+const LAZY = { history: "history.json", records: "records.json", supers: "superlatives.json", lineup: "lineup.json", collapse: "collapse.json", rosters: "rosters.json", trades: "trades.json" };
+const lazyDone = {};
+function loadLazy(key, bust) {
+  if (lazyDone[key] && !bust) return lazyDone[key];
+  const p = j(`data/${LAZY[key]}${bust ? "?t=" + Date.now() : ""}`).then((v) => { if (v != null) S[key] = v; return v; });
+  lazyDone[key] = p;
+  return p;
+}
+const cheeriosDone = {};
+function loadCheerios(year, bust) {
+  year = String(year);
+  if (cheeriosDone[year] && !bust) return cheeriosDone[year];
+  const p = j(`data/cheerios_${year}.json${bust ? "?t=" + Date.now() : ""}`).then((v) => {
+    if (v) { S.cheerios = S.cheerios || { seasons: {} }; S.cheerios.seasons[year] = v; }
+    return v;
+  });
+  cheeriosDone[year] = p;
+  return p;
+}
+let swapsFull = false, raceFull = false;
+async function loadFullSwaps(bust) {
+  if (swapsFull && !bust) return;
+  const v = await j(`data/swaps.json${bust ? "?t=" + Date.now() : ""}`);
+  if (v) { S.swaps = v; swapsFull = true; }
+}
+async function loadFullRace(bust) {
+  if (raceFull && !bust) return;
+  const v = await j(`data/race.json${bust ? "?t=" + Date.now() : ""}`);
+  if (v) { S.race = v; raceFull = true; }
+}
+
+/* what a tab needs beyond the boot payload before it can render in full */
+async function ensureTab(tab) {
+  if (tab === "season") {
+    await loadSeason();
+    if (String(S.season) !== String(S.meta.current)) await loadFullRace();
+  } else if (tab === "teams") {
+    const sub = subTab("teams", "categories");
+    if (sub === "cheerios") await loadCheerios(S.regYear || S.season || S.meta.current);
+    else if (sub === "trades") await Promise.all([loadLazy("trades"), loadLazy("rosters")]);
+    else await loadSeason();
+  } else if (tab === "history") {
+    await Promise.all([loadLazy("history"), loadLazy("records"), loadLazy("supers")]);
+  }
+}
 
 function go(tab) {
   S.tab = tab;
@@ -63,7 +112,7 @@ function go(tab) {
   document.querySelectorAll("#tabs button, #tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
   window.scrollTo(0, 0);
   $("#season-select").parentElement.style.display = NO_SEASON.includes(tab) ? "none" : "";
-  render();
+  ensureTab(tab).then(() => { if (S.tab === tab) render(); });
 }
 function render() { (TABS[S.tab] || TABS.matchups || TABS.scoreboard)(); markSortable($("#view"), ["Finish by Season", "#"]); }
 
