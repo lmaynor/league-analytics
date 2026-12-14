@@ -1,12 +1,25 @@
-/* Boot: load data files, then route to the first tab. Loaded after every tab file. */
+/* Boot: one boot.json (started from <head>) carries the first screen; the rest of the
+   data lazy-loads on idle. Loaded after every tab file. */
+function applyBoot(boot) {
+  S.meta = boot.meta; S.live = boot.live;
+  S.seasons[boot.meta.current] = boot.season;
+  S.cheerios = { seasons: { [boot.meta.current]: boot.cheerios } };
+  S.swaps = boot.swaps; S.race = boot.race;
+}
+
 async function init() {
-  const [meta, live, hist, recs, reg, sup, rac, swp, lup, col, ros, trd] = await Promise.all([j("data/meta.json"), j("data/live.json"), j("data/history.json"), j("data/records.json"), j("data/cheerios.json"), j("data/superlatives.json"), j("data/race.json"), j("data/swaps.json"), j("data/lineup.json"), j("data/collapse.json"), j("data/rosters.json"), j("data/trades.json")]);
-  S.meta = meta; S.live = live; S.history = hist; S.records = recs; S.cheerios = reg; S.supers = sup; S.race = rac; S.swaps = swp; S.lineup = lup; S.collapse = col; S.rosters = ros; S.trades = trd;
+  const boot = (await window.__bootP) || (await j("data/boot.json"));
+  if (boot) applyBoot(boot);
+  else {  // boot.json missing (older deploy): fall back to the individual core files
+    S.meta = await j("data/meta.json"); S.live = await j("data/live.json");
+    S.season = S.meta.current; await loadSeason();
+  }
+  const meta = S.meta;
   $("#league-name").textContent = meta.league_name;
   document.title = meta.league_name + " · Analytics";
   S.season = meta.current;
   $("#season-select").innerHTML = [...meta.seasons].reverse().map((s) => `<option ${s === S.season ? "selected" : ""}>${s}</option>`).join("");
-  $("#season-select").onchange = async (e) => { S.season = +e.target.value; S.week = null; await loadSeason(); render(); };
+  $("#season-select").onchange = async (e) => { S.season = +e.target.value; S.week = null; await loadSeason(); await ensureTab(S.tab); render(); };
   document.querySelectorAll("#tabs button, #tabbar button").forEach((b) => (b.onclick = () => { if (b.closest("#tabbar")) haptic(); go(b.dataset.tab); }));
   const tb = $("#theme");
   setTheme(document.documentElement.dataset.theme || "light");
@@ -38,6 +51,19 @@ async function init() {
   if (h0 && h1) S.sub[h0] = h1;
   S.tab = TABS[h0] ? h0 : "matchups";
   go(S.tab);
+  prewarm();
+}
+
+/* after first paint, quietly fetch everything boot.json left out, then re-render once
+   so blocks that depend on the full files (other weeks, awards) fill in */
+function prewarm() {
+  const load = () => Promise.all([
+    loadLazy("history"), loadLazy("records"), loadLazy("supers"), loadLazy("lineup"),
+    loadLazy("collapse"), loadLazy("rosters"), loadLazy("trades"),
+    loadFullSwaps(), loadFullRace(), loadCheerios(S.meta.current),
+  ]).then(() => render());
+  if ("requestIdleCallback" in window) requestIdleCallback(load, { timeout: 2500 });
+  else setTimeout(load, 300);
 }
 
 /* pull down at the top of the page to reload the data, like a native list */
@@ -63,17 +89,38 @@ const toast = (txt, show, top = false) => {
 async function pageIsStale() {
   try {
     const html = await (await fetch("index.html?t=" + Date.now(), { cache: "no-store" })).text();
-    const hashes = (t) => [...t.matchAll(/(?:src|href)="((?:js\/|img\/|style)[^"]*\?v=\w+)"/g)].map((x) => x[1]).sort().join();
+    const hashes = (t) => [...t.matchAll(/(?:src|href)="((?:js\/|img\/|style)[^"]+)"/g)].map((x) => x[1]).sort().join();
     return hashes(html) !== hashes(document.documentElement.outerHTML);
   } catch { return false; }
 }
 
+/* Hash-gated refresh: meta.json carries a content hash per data file, so a refresh
+   costs one small fetch and refetches only the files that actually changed. */
 async function refreshData() {
   if (await pageIsStale()) { location.reload(); return; }
-  const t = Date.now(), fresh = (u) => j(u + "?t=" + t);
-  const [meta, live, hist, recs, che, sup, rac, swp, lup, col, ros, trd] = await Promise.all([fresh("data/meta.json"), fresh("data/live.json"), fresh("data/history.json"), fresh("data/records.json"), fresh("data/cheerios.json"), fresh("data/superlatives.json"), fresh("data/race.json"), fresh("data/swaps.json"), fresh("data/lineup.json"), fresh("data/collapse.json"), fresh("data/rosters.json"), fresh("data/trades.json")]);
-  Object.assign(S, { meta, live, history: hist, records: recs, cheerios: che, supers: sup, race: rac, swaps: swp, lineup: lup, collapse: col, rosters: ros, trades: trd, seasons: {} });
-  await loadSeason();
+  const t = Date.now();
+  const meta = await j("data/meta.json?t=" + t);
+  if (!meta) return;
+  const old = (S.meta && S.meta.hashes) || {};
+  const changed = Object.keys(meta.hashes || {}).filter((f) => meta.hashes[f] !== old[f]);
+  S.meta = meta;
+  if (!changed.length) { render(); return; }
+  // boot.json is derived from these files; if any moved, pull the fresh boot first
+  const bootFiles = ["live.json", `season_${meta.current}.json`, `cheerios_${meta.current}.json`, "swaps.json", "race.json"];
+  if (changed.some((f) => bootFiles.includes(f))) {
+    const boot = await j("data/boot.json?t=" + t);
+    if (boot) applyBoot(boot);
+  }
+  const jobs = [];
+  for (const [key, file] of Object.entries(LAZY)) if (changed.includes(file) && lazyDone[key]) jobs.push(loadLazy(key, true));
+  if (changed.includes("swaps.json") && swapsFull) jobs.push(loadFullSwaps(true));
+  if (changed.includes("race.json") && raceFull) jobs.push(loadFullRace(true));
+  if (changed.includes(`cheerios_${meta.current}.json`) && cheeriosDone[meta.current]) jobs.push(loadCheerios(meta.current, true));
+  for (const y of Object.keys(S.seasons)) if (changed.includes(`season_${y}.json`)) delete S.seasons[y];
+  for (const y of Object.keys(cheeriosDone)) if (changed.includes(`cheerios_${y}.json`) && +y !== meta.current) jobs.push(loadCheerios(y, true));
+  await Promise.all(jobs);
+  await loadSeason(changed.includes(`season_${S.season}.json`));
+  await ensureTab(S.tab);
   render();
 }
 (function pullToRefresh() {
@@ -103,3 +150,7 @@ $("#refresh").onclick = async () => {
 };
 
 init();
+
+/* the service worker keeps the shell and boot data on the device, so home-screen
+   launches paint without waiting on the network (see sw.js) */
+if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));

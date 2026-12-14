@@ -65,21 +65,64 @@ def run(name, only, fn):
     return list(files)
 
 
+# The ten client scripts in the order index.html loads them; the build concatenates
+# them into one hashed bundle so boot costs a single request instead of ten.
+JS_ORDER = ["core.js", "odds.js", "tab-scoreboard.js", "tab-standings.js", "tab-race.js",
+            "tab-categories.js", "tab-cheerios.js", "tab-trades.js", "tab-history.js", "main.js"]
+
+
 def stamp_assets():
-    """Add ?v=<content hash> to the script, stylesheet and icon links so browsers never serve stale files."""
+    """Bundle the client scripts into one hashed app.<hash>.js, and add ?v=<content hash>
+    to the stylesheet and icon links so browsers never serve stale files."""
     import hashlib
     import re
     page = ROOT / "site" / "index.html"
     html = page.read_text(encoding="utf-8")
+
+    js_dir = ROOT / "site" / "js"
+    bundle = "\n;\n".join((js_dir / name).read_text(encoding="utf-8") for name in JS_ORDER)
+    digest = hashlib.md5(bundle.encode("utf-8")).hexdigest()[:8]
+    for stale in js_dir.glob("app.*.js"):
+        stale.unlink()
+    (js_dir / f"app.{digest}.js").write_text(bundle, encoding="utf-8")
+    html = re.sub(r'(?:<script src="js/[\w.-]+\.js(?:\?v=\w+)?"></script>\s*)+',
+                  f'<script src="js/app.{digest}.js"></script>\n', html)
 
     def tag(m):
         path = ROOT / "site" / m.group(2)
         digest = hashlib.md5(path.read_bytes()).hexdigest()[:8] if path.exists() else "0"
         return f'{m.group(1)}{m.group(2)}?v={digest}"'
 
-    new = re.sub(r'((?:src|href)=")((?:js/[\w-]+\.js|style\.css|img/[\w-]+\.png))(?:\?v=\w+)?"', tag, html)
+    new = re.sub(r'((?:src|href)=")((?:style\.css|img/[\w-]+\.png))(?:\?v=\w+)?"', tag, html)
     if new != html:
         page.write_text(new, encoding="utf-8")
+
+
+def data_hashes():
+    """Content hash per data file, so the client's refresh can refetch only what changed."""
+    import hashlib
+    return {p.name: hashlib.md5(p.read_bytes()).hexdigest()[:8]
+            for p in sorted(OUT.glob("*.json")) if p.name not in ("meta.json", "boot.json")}
+
+
+def build_boot(meta):
+    """The first screen in one file: meta, live, the current season, and the current
+    week's slices of cheerios, swaps and race. Every other data file lazy-loads."""
+    cur = str(meta["current"])
+    live = read(OUT / "live.json") or {"active": False}
+    season = read(OUT / f"season_{cur}.json") or {}
+    week = str(live.get("mp") or season.get("current_mp") or "")
+    ch = read(OUT / f"cheerios_{cur}.json") or {}
+    sw = read(OUT / "swaps.json") or {}
+    rc = read(OUT / "race.json") or {}
+    return {
+        "meta": meta,
+        "live": live,
+        "season": season,
+        "cheerios": {"live": ch.get("live") or [], "weeks": {week: (ch.get("weeks") or {}).get(week, [])} if week else {}},
+        "swaps": {"matchups": sw.get("matchups") or [], "weeks": {week: (sw.get("weeks") or {}).get(week, [])} if week else {}},
+        "race": {"k": rc.get("k"), "seasons": {cur: (rc.get("seasons") or {}).get(cur)}},
+    }
 
 
 def main():
@@ -115,7 +158,10 @@ def main():
             live.update_win_chance_log(RAW / str(CURRENT) / "win_chance_log.json", out)
         return {"live.json": out or {"active": False}}
     written += run("live", only, do_live)
-    written += run("cheerios", only, lambda: {"cheerios.json": cheerios.build(per_season, RAW)})
+    def do_cheerios():
+        full = cheerios.build(per_season, RAW)
+        return {f"cheerios_{s}.json": obj for s, obj in (full or {}).get("seasons", {}).items()}
+    written += run("cheerios", only, do_cheerios)
     written += run("collapse", only, lambda: {"collapse.json": collapse.build(per_season, RAW)})
     written += run("lineup", only, lambda: {"lineup.json": lineup.build(per_season, RAW)})
     written += run("swaps", only, lambda: {"swaps.json": swaps.build(per_season, RAW, live_out)})
@@ -123,8 +169,11 @@ def main():
     written += run("superlatives", only, lambda: {"superlatives.json": superlatives.build(per_season, RAW)})
     written += run("trades", only, lambda: trades.build(CURRENT, RAW))
     stamp_assets()
-    write("meta.json", {"current": CURRENT, "seasons": sorted(per_season), "league_name": league_name()})
-    print(f"wrote {len(written) + 1} files to {OUT}")
+    meta = {"current": CURRENT, "seasons": sorted(per_season), "league_name": league_name()}
+    meta["hashes"] = data_hashes()
+    write("meta.json", meta)
+    write("boot.json", build_boot(meta))
+    print(f"wrote {len(written) + 2} files to {OUT}")
     if live_out.get("active"):
         print(live.summary(live_out))
 
