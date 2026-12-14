@@ -93,7 +93,7 @@ def stamp_assets():
         digest = hashlib.md5(path.read_bytes()).hexdigest()[:8] if path.exists() else "0"
         return f'{m.group(1)}{m.group(2)}?v={digest}"'
 
-    new = re.sub(r'((?:src|href)=")((?:style\.css|img/[\w-]+\.png))(?:\?v=\w+)?"', tag, html)
+    new = re.sub(r'((?:src|href)=")((?:style\.css|img/[\w-]+\.(?:png|svg)))(?:\?v=\w+)?"', tag, html)
     if new != html:
         page.write_text(new, encoding="utf-8")
 
