@@ -71,15 +71,18 @@ JS_ORDER = ["core.js", "odds.js", "tab-scoreboard.js", "tab-standings.js", "tab-
             "tab-categories.js", "tab-cheerios.js", "tab-trades.js", "tab-history.js", "main.js"]
 
 
-def stamp_assets():
+def stamp_assets(root=None):
     """Bundle the client scripts into one hashed app.<hash>.js, and add ?v=<content hash>
     to the stylesheet and icon links so browsers never serve stale files."""
     import hashlib
     import re
-    page = ROOT / "site" / "index.html"
+    from pathlib import Path
+    root = ROOT if root is None else Path(root)
+    page = root / "site" / "index.html"
     html = page.read_text(encoding="utf-8")
+    original = html
 
-    js_dir = ROOT / "site" / "js"
+    js_dir = root / "site" / "js"
     bundle = "\n;\n".join((js_dir / name).read_text(encoding="utf-8") for name in JS_ORDER)
     digest = hashlib.md5(bundle.encode("utf-8")).hexdigest()[:8]
     for stale in js_dir.glob("app.*.js"):
@@ -89,12 +92,16 @@ def stamp_assets():
                   f'<script src="js/app.{digest}.js"></script>\n', html)
 
     def tag(m):
-        path = ROOT / "site" / m.group(2)
+        path = root / "site" / m.group(2)
         digest = hashlib.md5(path.read_bytes()).hexdigest()[:8] if path.exists() else "0"
         return f'{m.group(1)}{m.group(2)}?v={digest}"'
 
     new = re.sub(r'((?:src|href)=")((?:style\.css|img/[\w-]+\.(?:png|svg)))(?:\?v=\w+)?"', tag, html)
-    if new != html:
+    # Write whenever the finished page differs from disk, not only when the
+    # style/image stamps moved: a JS-only change swaps the bundle above, and
+    # gating on the tag substitution alone left index.html pointing at the
+    # deleted old bundle.
+    if new != original:
         page.write_text(new, encoding="utf-8")
 
 
