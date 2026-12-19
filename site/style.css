@@ -760,7 +760,7 @@ td.trail { padding-top: 4px; padding-bottom: 4px; }
   .receipt-top .pill-btn { width: 100%; justify-content: center; }
 }
 
-/* Trades tab: feed-first Log (filter row, receipt feed, snapshot strip) */
+/* Trades tab: headshot face-off feed in front of the Trade Machine */
 .trade-compact {
   background: var(--color-paper);
   border: 1px solid var(--color-rule);
@@ -769,66 +769,101 @@ td.trail { padding-top: 4px; padding-bottom: 4px; }
   margin-top: 12px;
   box-shadow: var(--shadow-card);
   min-width: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.tc-head { display: flex; flex-direction: column; gap: 6px; }
-.tc-click { cursor: pointer; }
-.tc-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.tc-date { margin-left: auto; font-size: 12px; color: var(--muted); }
-.tc-chev { font-size: 12px; color: var(--color-accent-deep); }
-.pill-new { background: var(--color-accent); color: var(--color-accent-ink); border-color: transparent; }
-.tc-match { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; min-width: 0; }
-.tc-side { min-width: 0; }
-.tc-side-top { display: flex; align-items: center; gap: 6px; font-size: 14px; }
-.tc-gets { font-size: 12.5px; color: var(--color-ink-2); word-break: break-word; margin-top: 2px; }
-.tc-roast { font: 400 13px/1.45 var(--font-body); color: var(--color-ink-2); font-style: italic; word-break: break-word; }
-.trade-compact .trade-receipt { box-shadow: none; }
 
-.filter-chip-row { margin-top: 10px; }
-.filter-chip {
-  display: inline-flex; align-items: center; gap: 6px;
-  background: var(--color-accent-wash); color: var(--color-accent-deep);
-  border: 1px solid var(--color-rule); border-radius: 99px;
-  padding: 3px 6px 3px 10px; font-size: 12.5px;
+/* Headshots: hero face in front, package mates tucked behind, initials disc
+   when the CDN has no photo (the fallback span reuses the size classes). */
+.hs { border-radius: 50%; object-fit: cover; background: var(--color-paper-3); flex: none; display: inline-block; }
+.hs-hero { width: 60px; height: 60px; position: relative; z-index: 2; }
+.hs-stack { width: 36px; height: 36px; border: 2px solid var(--color-paper); position: relative; z-index: 1; }
+.hs-stack + .hs-stack { margin-left: -10px; }
+.hs-stack + .hs-hero { margin-left: -12px; }
+.hs-mini { width: 24px; height: 24px; }
+.hs-fallback {
+  display: inline-flex; align-items: center; justify-content: center;
+  font: 600 13px var(--font-display); color: var(--muted);
+  background: var(--color-paper-3); vertical-align: middle;
 }
-.filter-chip button {
-  border: 0; background: none; cursor: pointer; color: inherit;
-  font-size: 15px; line-height: 1; padding: 2px 4px; border-radius: 99px;
+.hs-mini.hs-fallback { font-size: 9px; }
+
+.tc2-top { display: flex; align-items: center; justify-content: space-between; }
+.tc2-wk { font-size: 12px; color: var(--muted); letter-spacing: .02em; }
+.tc2-chev { font-size: 12px; color: var(--color-accent-deep); }
+
+.tc2-face { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 4px; margin-top: 8px; }
+.tc2-side { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.tc2-faces { display: flex; align-items: center; justify-content: center; min-height: 60px; }
+.tc2-swap { font-size: 15px; color: var(--muted); padding-top: 20px; }
+.tc2-names { font: 600 13.5px var(--font-display); color: var(--color-ink); margin-top: 6px; word-break: break-word; }
+.tc2-ownerline { display: flex; align-items: center; gap: 7px; margin-top: 4px; }
+.tc2-owner { font-size: 13.5px; color: var(--color-ink-2); }
+.tc2-teamname { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.tc2-roast {
+  border-top: 1px solid var(--color-rule); margin-top: 10px; padding-top: 9px;
+  font: 400 13.5px/1.45 var(--font-body); color: var(--color-ink-2); word-break: break-word;
 }
-.feed-prompt-link { margin-top: 16px; text-align: center; font-size: 13.5px; color: var(--color-accent-deep); cursor: pointer; }
-.mini-seg { margin: 10px 0 4px; }
+@media (max-width: 700px) {
+  .tc2-roast { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .trade-compact.is-open .tc2-roast { display: block; -webkit-line-clamp: unset; }
+}
+
+/* The Breakdown unfolds in place: grid-rows 0fr -> 1fr, card top never moves. */
+.tc2-expand { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 200ms ease-out; }
+.tc2-expand.open { grid-template-rows: 1fr; }
+.tc2-expand-in { overflow: hidden; min-height: 0; }
+
+.ana { border-top: 1px solid var(--color-rule); margin-top: 10px; padding-top: 4px; cursor: default; }
+.ana-tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--color-rule); }
+.ana-tab {
+  background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  padding: 7px 2px; font: 600 13.5px var(--font-display); color: var(--muted); cursor: pointer;
+}
+.ana-tab.on { color: var(--color-ink); border-bottom-color: var(--color-accent); }
+.ana-verdict { font-size: 13.5px; line-height: 1.5; color: var(--color-ink); margin: 10px 0 6px; }
+.ana-swing { font-size: 12.5px; color: var(--color-ink-2); margin-top: 3px; }
+.ana-full { margin-top: 10px; }
+.ana-full-btn { background: none; border: 0; padding: 4px 0; font-size: 12.5px; color: var(--muted); cursor: pointer; }
+.ana-full-body { margin-top: 6px; }
+.ana-foot { margin-top: 12px; text-align: right; }
+.ana-link { background: none; border: 0; padding: 0; font-size: 13px; color: var(--color-accent-deep); cursor: pointer; }
+
 .grade-lines { margin-top: 6px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
 .grade-lines > div { display: flex; justify-content: space-between; gap: 10px; }
 .grade-lines span { color: var(--muted); }
 .grade-lines b { color: var(--color-ink); text-align: right; }
-.why-block { margin-top: 10px; }
-.why-line { font-size: 12.5px; color: var(--color-ink-2); margin-top: 4px; word-break: break-word; }
-.receipt-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.since-pairs { display: flex; flex-wrap: wrap; gap: 6px 20px; }
-.since-pair-side { display: inline-flex; align-items: center; gap: 6px; }
-.since-pair-name { font-weight: 600; font-size: 13.5px; color: var(--color-ink); }
-.since-arrow { color: var(--muted); }
 
-.snap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 10px; margin-top: 14px; }
-.snap-tile {
-  display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left;
-  background: var(--color-paper); border: 1px solid var(--color-rule); border-radius: var(--radius-card);
-  padding: 10px 12px; cursor: pointer; box-shadow: var(--shadow-card); color: var(--text); font: inherit; min-width: 0;
-}
-.snap-label { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
-.snap-value { font: 600 16px var(--font-display); color: var(--color-ink); }
-.snap-sub { font-size: 12px; color: var(--muted); }
-
-.trade-prompt { margin-top: 14px; padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
-.prompt-text { font: 600 15px var(--font-display); color: var(--color-ink); margin-top: 2px; }
-
-.deals-controls { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 10px; align-items: center; }
-.deals-controls label { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
-
-/* Since Then: actuals and hindsight grades behind the receipt's mini-tab */
-.since-box { border-top: 1px dashed var(--color-rule-2); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+/* Since Then: grade shift first, then tight per-player rows */
+.since-box { padding-top: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .since-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.since-line { font-size: 12px; color: var(--color-ink-2); padding: 3px 0; border-top: 1px solid var(--color-rule); word-break: break-word; }
-.since-line:first-of-type { border-top: 0; }
+.since-arrow { color: var(--muted); }
+.ana-shift { display: flex; flex-wrap: wrap; gap: 8px 26px; }
+.ana-shift-side { display: inline-flex; align-items: center; gap: 8px; }
+.ana-shift-name { font-weight: 600; font-size: 14px; color: var(--color-ink); }
+.ana-pcol { min-width: 0; }
+.ana-pcol-head { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
+.ana-prow { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid var(--color-rule); min-width: 0; }
+.ana-prow:first-of-type { border-top: 0; }
+.ana-pname { font-weight: 600; font-size: 12.5px; color: var(--color-ink); }
+.ana-pstats { font-size: 12px; color: var(--color-ink-2); white-space: nowrap; }
+
+/* Trade Machine result: compact net lines under the face-off */
+.m-nets { border-top: 1px solid var(--color-rule); margin-top: 10px; padding-top: 8px; display: flex; flex-direction: column; gap: 3px; }
+.m-net-line { font-size: 12.5px; color: var(--color-ink-2); }
+.m-net-line b { color: var(--color-ink); }
+
+.deals-controls { margin-top: 10px; }
+.owner-pill {
+  appearance: none; -webkit-appearance: none;
+  background: var(--color-paper-3); color: var(--color-ink);
+  border: 1px solid var(--color-rule); border-radius: 99px;
+  padding: 5px 26px 5px 12px; font: 600 12.5px var(--font-display); cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 15px) 55%, calc(100% - 10px) 55%;
+  background-size: 5px 5px; background-repeat: no-repeat;
+}
+
 
 .award-link { cursor: pointer; display: flex; flex-direction: column; min-height: 140px; }
 .award-link .award-card { flex: 1; min-height: 0; }
