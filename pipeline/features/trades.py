@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from features.cheerios import load_days
 from matchups import calendar_weeks
 from espn_client import ROOT
 from trade_analyzer import analyze_trade, compute_replacement_player, STAT_KEYS
@@ -79,6 +80,108 @@ def sp_for_timestamp(raw_dir, season, when_ms):
     day = dt.datetime.fromtimestamp(when_ms / 1000, ET).date()
     sp = (day - d1).days + 1
     return sp if s0 <= sp <= max(g["sp"] for g in games) else None
+
+
+def date_for_sp(raw_dir, season, sp):
+    """ET calendar date a scoring period falls on, from the schedule anchor.
+
+    Inverse of sp_for_timestamp: period 1 starts on the ET date of the
+    earliest game in the schedule's first period, one day per period.
+    Returns a label like "Dec 18, 2026", or None without a schedule.
+    """
+    sched_path = raw_dir / str(season) / "proschedule.json"
+    if not sched_path.exists():
+        return None
+    games = json.loads(sched_path.read_text(encoding="utf-8"))["games"]
+    if not games:
+        return None
+    s0 = min(g["sp"] for g in games)
+    first = min(g["t"] for g in games if g["sp"] == s0)
+    d1 = dt.datetime.fromtimestamp(first / 1000, ET).date() - dt.timedelta(days=s0 - 1)
+    d = d1 + dt.timedelta(days=sp - 1)
+    return f"{d.strftime('%b')} {d.day}, {d.year}"
+
+
+DAY_STAT_IDS = ["0", "1", "2", "3", "6", "11", "13", "14", "15", "16", "17"]
+SINCE_MIN_GAMES = 3  # player games on a side before a hindsight grade is shown
+
+
+def aggregate_player_since(days, pid, team_id, after_sp):
+    """A player's actual production for one fantasy team after a scoring period.
+
+    Walks the day files for periods after after_sp and keeps only rows filed
+    under team_id: a player traded onward (or dropped) stops accruing for the
+    team that acquired him here, because his later rows sit under another
+    team's key. Percentages are makes over attempts across the whole span,
+    not an average of daily percentages. Returns per-game averages in the
+    extract_player_stat shape, with gp = games actually played in the span.
+    """
+    tot = dict.fromkeys(DAY_STAT_IDS, 0.0)
+    gp = 0
+    for sp in sorted(days):
+        if sp <= after_sp:
+            continue
+        for row in (days[sp].get(str(team_id)) or []):
+            if row[0] != pid or not row[4] or not row[5]:
+                continue
+            gp += 1
+            for k in DAY_STAT_IDS:
+                tot[k] += row[5].get(k, 0) or 0
+
+    def avg(k):
+        return round(tot[k] / gp, 1) if gp else 0.0
+
+    return {
+        "gp": gp,
+        "pts": avg("0"), "reb": avg("6"), "ast": avg("3"), "stl": avg("2"),
+        "blk": avg("1"), "tpm": avg("17"), "to": avg("11"),
+        "fgm": avg("13"), "fga": avg("14"), "ftm": avg("15"), "fta": avg("16"),
+        "fg_pct": round(tot["13"] / tot["14"], 3) if tot["14"] else 0.0,
+        "ft_pct": round(tot["15"] / tot["16"], 3) if tot["16"] else 0.0,
+    }
+
+
+def compute_since(trade, days, exec_sp, through_sp, through_label, all_teams, rep_player):
+    """The "since the trade" block for one receipt: actuals plus a hindsight grade.
+
+    Actuals are descriptive: what each acquired player produced for the team
+    that acquired him, in periods after the trade's execution period. The
+    hindsight grade reruns the trade-day analyzer on those actual per-game
+    lines, so the pair is comparable to the frozen grade without touching it.
+    A side with fewer than SINCE_MIN_GAMES player games since the deal is too
+    thin to grade: the block carries the actuals and a too_early flag instead.
+    A player with no games in the span feeds the rerun at zero production:
+    the spot he was acquired to fill returned nothing.
+    """
+    def side(players, team_id):
+        return [{"id": p["id"], "name": p["name"],
+                 **aggregate_player_since(days, p["id"], team_id, exec_sp)}
+                for p in players]
+
+    a = side(trade["players_a"], trade["team_a"]["id"])
+    b = side(trade["players_b"], trade["team_b"]["id"])
+    games_a = sum(p["gp"] for p in a)
+    games_b = sum(p["gp"] for p in b)
+    too_early = min(games_a, games_b) < SINCE_MIN_GAMES
+    hindsight = None
+    if not too_early:
+        team_a = next((t for t in all_teams if t["id"] == trade["team_a"]["id"]), None)
+        team_b = next((t for t in all_teams if t["id"] == trade["team_b"]["id"]), None)
+        if team_a and team_b:
+            feed = lambda ps: [{**p, "pos": "UTIL", "inj": None} for p in ps]
+            res = analyze_trade(team_a, team_b, feed(a), feed(b), all_teams, rep_player)
+            hindsight = {
+                "grade_a": {k: res["grade_a"][k] for k in ("grade", "score")},
+                "grade_b": {k: res["grade_b"][k] for k in ("grade", "score")},
+            }
+    return {
+        "through_sp": through_sp,
+        "through": through_label,
+        "a": a, "b": b,
+        "games_a": games_a, "games_b": games_b,
+        "too_early": too_early,
+        "hindsight": hindsight,
+    }
 
 
 def match_trade_scoring_period(txs, when_ms, fallback_sp=None):
@@ -442,15 +545,33 @@ def build(season, raw_dir):
         if cur is None or prefer(e, cur):
             by_key[key] = e
     completed_trades = sorted(by_key.values(), key=lambda e: e["date"] or 0)
-    weeks_trades = {}
-    for entry in completed_trades:
-        weeks_trades.setdefault(str(entry["mp"]), []).append(entry)
     if completed_trades != archived or scrubbed:
         archive_path.write_text(json.dumps(completed_trades, separators=(",", ":")), encoding="utf-8")
 
+    # "Since the trade" actuals and hindsight grades are computed fresh on
+    # every build from the day files and attached to payload copies only.
+    # The archive above stays the frozen trade-day receipt, byte-identical:
+    # the since block is additive and is never written into it.
+    payload_trades = completed_trades
+    days = load_days(raw_dir, season)
+    if days:
+        through_sp = max(days)
+        through_label = date_for_sp(raw_dir, season, through_sp)
+        payload_trades = []
+        for e in completed_trades:
+            exec_sp = sp_for_timestamp(raw_dir, season, e["date"]) if e.get("date") else None
+            if exec_sp is None or through_sp <= exec_sp:
+                payload_trades.append(e)
+                continue
+            since = compute_since(e, days, exec_sp, through_sp, through_label, all_teams, rep_player)
+            payload_trades.append({**e, "since": since})
+    weeks_trades = {}
+    for entry in payload_trades:
+        weeks_trades.setdefault(str(entry["mp"]), []).append(entry)
+
     trades_payload = {
         "season": season,
-        "completed": completed_trades,
+        "completed": payload_trades,
         "weeks": weeks_trades,
     }
 

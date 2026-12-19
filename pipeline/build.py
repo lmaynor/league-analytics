@@ -105,6 +105,14 @@ def data_hashes():
             for p in sorted(OUT.glob("*.json")) if p.name not in ("meta.json", "boot.json")}
 
 
+def last_trade_ms():
+    """Newest completed trade's execution time (ms), or None. Stamped into meta so
+    the client can dot the Trades tab for a day after a deal without loading trades.json."""
+    doc = read(OUT / "trades.json") or {}
+    dates = [t.get("date") for t in doc.get("completed") or [] if t.get("date")]
+    return max(dates) if dates else None
+
+
 def build_boot(meta):
     """The first screen in one file: meta, live, the current season, and the current
     week's slices of cheerios, swaps and race. Every other data file lazy-loads."""
@@ -170,6 +178,7 @@ def main():
     written += run("trades", only, lambda: trades.build(CURRENT, RAW))
     stamp_assets()
     meta = {"current": CURRENT, "seasons": sorted(per_season), "league_name": league_name()}
+    meta["last_trade_ms"] = last_trade_ms()
     meta["hashes"] = data_hashes()
     write("meta.json", meta)
     write("boot.json", build_boot(meta))

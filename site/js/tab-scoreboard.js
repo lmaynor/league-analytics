@@ -370,14 +370,14 @@ function weeklyRecap() {
     const winnerName = v.winner_name || (tr.winner_id ? (tr.winner_id === tr.team_a.id ? tr.team_a.name : tr.team_b.name) : "Even");
     const pA = tr.players_a.map((p) => p.name).join(", ");
     const pB = tr.players_b.map((p) => p.name).join(", ");
-    cards.push(makeAwardCard({
+    cards.push(`<div class="award-link" onclick="openTradeReceipt('${tr.id}')" role="button" tabindex="0" title="View the full receipt">${makeAwardCard({
       badge: cls.name ? `🤝 ${cls.name}` : "🤝 Blockbuster Trade",
       badgeClass: v.outcome === "clear_win" ? "drama" : v.outcome === "win_win" ? "good" : "drama",
       metric: `${ga.grade || "C"} vs ${gb.grade || "C"}`,
       title: `${tr.team_a.name} ⇄ ${tr.team_b.name}`,
       subtitle: `${tr.team_a.owner || tr.team_a.name} & ${tr.team_b.owner || tr.team_b.name}`,
       narrative: `${cls.roast ? `${esc(cls.roast)} ` : ""}Verdict: <b>${esc(v.outcome_label || "Fair Trade")}</b> (${esc(v.margin_str || tr.margin)}).`
-    }));
+    })}<div class="award-more">Full receipt →</div></div>`);
   }
 
   const debriefs = w.matchups.map((m) => {
@@ -413,7 +413,7 @@ function tradesDebrief(mp) {
       <div>
         <b>No trades completed in Week ${mp}</b>
       </div>
-      <button class="pill pill-btn" onclick="setSub('teams','trades');go('teams')">Trade Machine →</button>
+      <button class="pill pill-btn" onclick="setSub('matchups','trades');go('matchups')">Trade Machine →</button>
     </div>`;
   }
 
@@ -496,8 +496,8 @@ function tradesDebrief(mp) {
 }
 
 function matchupsTab() {
-  $("#view").innerHTML = subnav("matchups", [["scoreboard", "Scoreboard"], ["recap", "Weekly Recap"]]);
-  ({ scoreboard, recap: weeklyRecap }[subTab("matchups", "scoreboard")] || scoreboard)();
+  $("#view").innerHTML = subnav("matchups", [["scoreboard", "Scoreboard"], ["recap", "Weekly Recap"], ["trades", "Trades"]]);
+  ({ scoreboard, recap: weeklyRecap, trades: tradesTab }[subTab("matchups", "scoreboard")] || scoreboard)();
 }
 TABS.matchups = matchupsTab;
 TABS.scoreboard = () => go("matchups");
