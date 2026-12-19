@@ -30,7 +30,7 @@ async function init() {
     scoreboard: ["matchups", "scoreboard"], scores: ["matchups", "scoreboard"], sweat: ["matchups", "scoreboard"], recap: ["matchups", "recap"],
     standings: ["season", "standings"], power: ["season", "power"], race: ["season", "projections"], projections: ["season", "projections"],
     categories: ["teams", "categories"], cats: ["teams", "categories"], cheerios: ["teams", "cheerios"], absences: ["teams", "cheerios"], regret: ["matchups", "recap"],
-    trades: ["teams", "trades"], trade: ["teams", "trades"],
+    trades: ["matchups", "trades"], trade: ["matchups", "trades"],
     owners: ["history", "owners"], records: ["history", "records"], supers: ["history", "supers"], h2h: ["history", "h2h"],
   };
   let [h0, h1] = location.hash.slice(1).split("/");

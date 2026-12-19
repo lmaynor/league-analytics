@@ -756,3 +756,54 @@ td.trail { padding-top: 4px; padding-bottom: 4px; }
   .receipt-top { flex-direction: column; align-items: stretch; }
   .receipt-top .pill-btn { width: 100%; justify-content: center; }
 }
+
+/* Trades tab: deals hub (spotlight, snapshot tiles, prompt, receipt browser) */
+.trade-compact {
+  background: var(--color-paper);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-card);
+  padding: 12px 14px;
+  margin-top: 12px;
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+}
+.tc-head { display: flex; flex-direction: column; gap: 6px; }
+.tc-click { cursor: pointer; }
+.tc-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.tc-date { margin-left: auto; font-size: 12px; color: var(--muted); }
+.tc-teams { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 14px; min-width: 0; }
+.tc-grades { margin-left: auto; display: inline-flex; gap: 4px; }
+.tc-players { font-size: 12.5px; color: var(--color-ink-2); word-break: break-word; }
+.tc-toggle { font-size: 12px; color: var(--color-accent-deep); }
+.tc-foot { margin-top: 10px; }
+.trade-compact .trade-receipt { box-shadow: none; }
+
+.snap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 10px; margin-top: 14px; }
+.snap-tile {
+  display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left;
+  background: var(--color-paper); border: 1px solid var(--color-rule); border-radius: var(--radius-card);
+  padding: 10px 12px; cursor: pointer; box-shadow: var(--shadow-card); color: var(--text); font: inherit; min-width: 0;
+}
+.snap-label { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.snap-value { font: 600 16px var(--font-display); color: var(--color-ink); }
+.snap-sub { font-size: 12px; color: var(--muted); }
+
+.trade-prompt { margin-top: 14px; padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
+.prompt-text { font: 600 15px var(--font-display); color: var(--color-ink); margin-top: 2px; }
+
+.deals-controls { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 10px; align-items: center; }
+.deals-controls label { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
+
+.why { margin-top: 2px; }
+.why-body { margin-top: 6px; font-size: 11.5px; color: var(--color-ink-2); display: flex; flex-direction: column; gap: 2px; }
+.why-body[hidden] { display: none; }
+
+/* Since the trade: actuals and hindsight grades under the frozen receipt */
+.since-box { border-top: 1px dashed var(--color-rule-2); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.since-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.since-line { font-size: 12px; color: var(--color-ink-2); padding: 3px 0; border-top: 1px solid var(--color-rule); word-break: break-word; }
+.since-line:first-of-type { border-top: 0; }
+
+.award-link { cursor: pointer; display: flex; flex-direction: column; min-height: 140px; }
+.award-link .award-card { flex: 1; min-height: 0; }
+.award-more { font-size: 12px; color: var(--color-accent-deep); text-align: right; margin-top: 6px; }

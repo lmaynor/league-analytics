@@ -95,10 +95,11 @@ async function ensureTab(tab) {
   if (tab === "season") {
     await loadSeason();
     if (String(S.season) !== String(S.meta.current)) await loadFullRace();
+  } else if (tab === "matchups") {
+    if (subTab("matchups", "scoreboard") === "trades") await Promise.all([loadLazy("trades"), loadLazy("rosters")]);
   } else if (tab === "teams") {
     const sub = subTab("teams", "categories");
     if (sub === "cheerios") await loadCheerios(S.regYear || S.season || S.meta.current);
-    else if (sub === "trades") await Promise.all([loadLazy("trades"), loadLazy("rosters")]);
     else await loadSeason();
   } else if (tab === "history") {
     await Promise.all([loadLazy("history"), loadLazy("records"), loadLazy("supers")]);

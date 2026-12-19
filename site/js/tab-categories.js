@@ -18,8 +18,8 @@ function cats() {
 }
 
 function teamsTab() {
-  $("#view").innerHTML = subnav("teams", [["categories", "Categories"], ["cheerios", "Red Cheerios"], ["trades", "Trade Machine"]]);
-  ({ categories: cats, cheerios, trades }[subTab("teams", "categories")] || cats)();
+  $("#view").innerHTML = subnav("teams", [["categories", "Categories"], ["cheerios", "Red Cheerios"]]);
+  ({ categories: cats, cheerios }[subTab("teams", "categories")] || cats)();
 }
 TABS.teams = teamsTab;
 TABS.categories = () => { S.sub.teams = "categories"; go("teams"); };
