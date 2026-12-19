@@ -45,9 +45,15 @@ const NO_SEASON = ["matchups", "history"];
 /* a tab can have several views (Matchups: Scoreboard | Recap). Each view renders into #panel. */
 const panel = () => $("#panel") || $("#view");
 const subTab = (tab, fallback) => S.sub[tab] || store.get("sub-" + tab, fallback);
+/* a trade inside the last day, by the data's own clock (live asof vs the newest trade
+   stamped into meta at build time), dots the Matchups tab and the Trades sub-tab */
+const tradeNews = () => {
+  const last = S.meta && S.meta.last_trade_ms, asof = S.live && S.live.asof_ms;
+  return !!(last && asof && asof - last <= 24 * 3600 * 1000);
+};
 function subnav(tab, items) {
   const cur = subTab(tab, items[0][0]);
-  return `<div class="toolbar"><div class="seg">${items.map(([k, l]) => `<button class="${k === cur ? "on" : ""}" onclick="setSub('${tab}','${k}')">${l}</button>`).join("")}</div></div><div id="panel"></div>`;
+  return `<div class="toolbar"><div class="seg">${items.map(([k, l]) => `<button class="${k === cur ? "on" : ""}${tab === "matchups" && k === "trades" && tradeNews() ? " has-news" : ""}" onclick="setSub('${tab}','${k}')">${l}</button>`).join("")}</div></div><div id="panel"></div>`;
 }
 window.setSub = (tab, sub) => { S.sub[tab] = sub; store.set("sub-" + tab, sub); location.hash = tab + "/" + sub; render(); };
 

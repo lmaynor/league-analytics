@@ -21,6 +21,7 @@ async function init() {
   $("#season-select").innerHTML = [...meta.seasons].reverse().map((s) => `<option ${s === S.season ? "selected" : ""}>${s}</option>`).join("");
   $("#season-select").onchange = async (e) => { S.season = +e.target.value; S.week = null; await loadSeason(); await ensureTab(S.tab); render(); };
   document.querySelectorAll("#tabs button, #tabbar button").forEach((b) => (b.onclick = () => { if (b.closest("#tabbar")) haptic(); go(b.dataset.tab); }));
+  markTradeNews();
   const tb = $("#theme");
   setTheme(document.documentElement.dataset.theme || "light");
   tb.onclick = () => { haptic(); setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"); };
@@ -94,6 +95,13 @@ async function pageIsStale() {
   } catch { return false; }
 }
 
+/* dot the Matchups tab (header and tab bar alike) while a fresh trade is news;
+   the Trades sub-tab gets the same flag inside subnav() */
+function markTradeNews() {
+  document.querySelectorAll('#tabs button[data-tab="matchups"], #tabbar button[data-tab="matchups"]')
+    .forEach((b) => b.classList.toggle("has-news", tradeNews()));
+}
+
 /* Hash-gated refresh: meta.json carries a content hash per data file, so a refresh
    costs one small fetch and refetches only the files that actually changed. */
 async function refreshData() {
@@ -104,7 +112,7 @@ async function refreshData() {
   const old = (S.meta && S.meta.hashes) || {};
   const changed = Object.keys(meta.hashes || {}).filter((f) => meta.hashes[f] !== old[f]);
   S.meta = meta;
-  if (!changed.length) { render(); return; }
+  if (!changed.length) { markTradeNews(); render(); return; }
   // boot.json is derived from these files; if any moved, pull the fresh boot first
   const bootFiles = ["live.json", `season_${meta.current}.json`, `cheerios_${meta.current}.json`, "swaps.json", "race.json"];
   if (changed.some((f) => bootFiles.includes(f))) {
@@ -121,6 +129,7 @@ async function refreshData() {
   await Promise.all(jobs);
   await loadSeason(changed.includes(`season_${S.season}.json`));
   await ensureTab(S.tab);
+  markTradeNews();
   render();
 }
 (function pullToRefresh() {
