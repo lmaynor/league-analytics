@@ -1403,6 +1403,7 @@ function machineView() {
   const hasSelection = selA.length > 0 || selB.length > 0;
 
   $("#trade-view").innerHTML = `
+    ${promptCard(S.trades?.completed || [], true)}
     <div class="trade-cols" style="margin-top:14px">
       <div class="card tr-side">
         <div class="tr-head">
@@ -1761,26 +1762,27 @@ function renderTradeImpact(tA, tB, selA, selB, d, rosters) {
     <div class="tr-cats">${rows}</div>`;
 }
 
-/* ---------- The Trades tab: a Deals hub in front of the Trade Machine ---------- */
+/* ---------- The Trades tab: a feed-first Log in front of the Trade Machine ---------- */
 
 function tradesTab() {
   if (!S.trades) {  // sub-nav clicks render directly; pull the lazy files if prewarm has not
-    panel().innerHTML = `<h1>Trades</h1><div class="sub">Loading deals…</div>`;
+    panel().innerHTML = `<h1>Trades</h1><div class="sub">Loading the log…</div>`;
     Promise.all([loadLazy("trades"), loadLazy("rosters")]).then(() => {
       if (S.tab === "matchups" && subTab("matchups", "scoreboard") === "trades") tradesTab();
     });
     return;
   }
-  if (S.tradeView == null) S.tradeView = S.initQuery?.get("trade") ? "machine" : "deals";
+  if (S.tradeView == null) S.tradeView = S.initQuery?.get("trade") ? "machine" : "log";
+  const n = (S.trades?.completed || []).length;
   panel().innerHTML = `<h1>Trades</h1>
-    <div class="sub">Grades, deals and what-ifs.</div>
+    <div class="sub">Grades, receipts and what-ifs.</div>
     <div class="toolbar"><div class="seg">
-      <button class="${S.tradeView === "deals" ? "on" : ""}" onclick="setTradeView('deals')">Deals</button>
+      <button class="${S.tradeView === "log" ? "on" : ""}" onclick="setTradeView('log')">Log (${n})</button>
       <button class="${S.tradeView === "machine" ? "on" : ""}" onclick="setTradeView('machine')">Trade Machine</button>
     </div></div>
     <div id="trade-view"></div>`;
   if (S.tradeView === "machine") machineView();
-  else dealsView();
+  else logView();
 }
 window.setTradeView = (v) => { S.tradeView = v; tradesTab(); };
 
@@ -1802,8 +1804,28 @@ const tradeEdge = (t) => (t.verdict && t.verdict.net_delta != null
 const gradeRank = (g) => { const i = GRADES.indexOf(g); return i < 0 ? GRADES.length : i; };
 
 function dealsState() {
-  if (!S.deals) S.deals = { owner: "", sort: "newest", open: null, scroll: false };
+  if (!S.deals) S.deals = { owner: "", sort: "newest", open: undefined, chip: null, mini: {} };
   return S.deals;
+}
+
+/* The newest completed trade, when the data's own clock says it landed inside
+   the last day (the same tradeNews() signal that dots the Trades tab). */
+function freshTrade() {
+  if (!tradeNews()) return null;
+  const completed = S.trades?.completed || [];
+  if (!completed.length) return null;
+  return completed.reduce((a, b) => ((b.date || 0) > (a.date || 0) ? b : a));
+}
+
+/* What the accordion shows after a filter or sort change: everything closes,
+   except a fresh trade that still sits on top of the Newest sort. */
+function autoOpenId() {
+  const st = dealsState();
+  if (st.sort !== "newest") return null;
+  const fresh = freshTrade();
+  if (!fresh) return null;
+  if (st.owner && fresh.team_a.owner !== st.owner && fresh.team_b.owner !== st.owner) return null;
+  return fresh.id;
 }
 
 function seasonSnapshot(completed) {
@@ -1824,7 +1846,7 @@ function seasonSnapshot(completed) {
   return { active, edgeT, best };
 }
 
-function dealsView() {
+function logView() {
   const el = $("#trade-view");
   const st = dealsState();
   const completed = [...(S.trades?.completed || [])];
@@ -1835,45 +1857,48 @@ function dealsView() {
     </div>`;
     return;
   }
-  const latest = completed.reduce((a, b) => ((b.date || 0) > (a.date || 0) ? b : a));
+  if (st.open === undefined) st.open = autoOpenId();
   el.innerHTML = `
-    <h2 style="margin-top:18px">Latest deal</h2>
-    <div class="trade-compact">
-      ${compactHead(latest, false)}
-      <div class="tc-foot"><button class="pill pill-btn" onclick="openTradeReceipt('${latest.id}')">View receipt →</button></div>
-    </div>
-    ${snapshotTiles(completed)}
-    ${promptCard(completed)}
-    <h2 id="deals-browser" style="margin-top:26px">Receipt browser</h2>
     ${browserControls(completed)}
-    <div id="deals-list">${browserList(completed)}</div>`;
-  if (st.open && st.scroll) {
-    st.scroll = false;
-    document.getElementById("receipt-" + st.open)?.scrollIntoView({ block: "start" });
+    ${st.chip ? `<div class="filter-chip-row"><span class="filter-chip">Filtered by: ${esc(st.chip)} <button onclick="clearDealsChip()" aria-label="Clear filter">×</button></span></div>` : ""}
+    <div id="deals-list">${browserList(completed)}</div>
+    <div class="feed-prompt-link" onclick="setTradeView('machine')" role="button" tabindex="0">Need an idea? Try this week's prompt →</div>
+    <h2 style="margin-top:22px">Season snapshot</h2>
+    ${snapshotTiles(completed)}`;
+  if (st.scrollTo) {
+    const target = document.getElementById("receipt-" + st.scrollTo);
+    st.scrollTo = null;
+    if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 }
 
-function compactHead(t, expandable) {
+/* Collapsed feed card: pills, both owners with grades and gets, the full roast.
+   The grades and the joke are the hook, so nothing here waits for a tap. */
+function feedHead(t, isNew) {
   const v = t.verdict || {};
   const cls = v.classification || {};
   const ga = t.grade_a || {};
   const gb = t.grade_b || {};
   const open = dealsState().open === t.id;
-  return `<div class="tc-head${expandable ? " tc-click" : ""}" ${expandable ? `onclick="toggleReceipt('${t.id}')" role="button" tabindex="0"` : ""}>
+  const side = (team, g, players) => `
+    <div class="tc-side">
+      <div class="tc-side-top"><b>${esc(team.owner || team.name)}</b><span class="grade-badge sm ${gradeClass(g.grade)}">${g.grade || "C"}</span></div>
+      <div class="tc-gets">Gets: ${esc(players.map((p) => p.name).join(", "))}</div>
+    </div>`;
+  return `<div class="tc-head tc-click" onclick="toggleReceipt('${t.id}')" role="button" tabindex="0">
     <div class="tc-line">
-      <span class="outcome-pill ${v.outcome || "fair_trade"}">${esc(v.outcome_label || "Fair Trade")}</span>
       <span class="pill">Week ${t.mp}</span>
+      <span class="outcome-pill ${v.outcome || "fair_trade"}">${esc(v.outcome_label || "Fair Trade")}</span>
       <span class="pill">${esc(cls.name || "Trade")}</span>
+      ${isNew ? `<span class="pill pill-new">NEW</span>` : ""}
       <span class="tc-date">${tradeDateLabel(t.date)}</span>
+      <span class="tc-chev">${open ? "▴" : "▾"}</span>
     </div>
-    <div class="tc-teams">
-      <span><b>${esc(t.team_a.name)}</b> <span class="sub">${esc(t.team_a.owner || "")}</span></span>
-      <span class="sub">⇄</span>
-      <span><b>${esc(t.team_b.name)}</b> <span class="sub">${esc(t.team_b.owner || "")}</span></span>
-      <span class="tc-grades"><span class="grade-badge sm ${gradeClass(ga.grade)}">${ga.grade || "C"}</span><span class="grade-badge sm ${gradeClass(gb.grade)}">${gb.grade || "C"}</span></span>
+    <div class="tc-match">
+      ${side(t.team_a, ga, t.players_a)}
+      ${side(t.team_b, gb, t.players_b)}
     </div>
-    <div class="tc-players"><b>${esc(t.team_a.owner || "Team A")} got:</b> ${esc(t.players_a.map((p) => p.name).join(", "))} · <b>${esc(t.team_b.owner || "Team B")} got:</b> ${esc(t.players_b.map((p) => p.name).join(", "))}</div>
-    ${expandable ? `<div class="tc-toggle">${open ? "Hide receipt ▲" : "Full receipt ▼"}</div>` : ""}
+    ${cls.roast ? `<div class="tc-roast">${esc(cls.roast)}</div>` : ""}
   </div>`;
 }
 
@@ -1892,20 +1917,30 @@ window.dealsTile = (kind) => {
   const st = dealsState();
   const completed = S.trades?.completed || [];
   const { active, edgeT, best } = seasonSnapshot(completed);
-  if (kind === "all") { st.owner = ""; st.sort = "newest"; }
-  else if (kind === "active" && active) { st.owner = active[0]; }
-  else if (kind === "edge" && edgeT) { st.owner = ""; st.sort = "edge"; st.open = edgeT.id; }
-  else if (kind === "grade" && best) { st.owner = ""; st.sort = "grade"; st.open = best.id; }
-  dealsView();
-  document.getElementById("deals-browser")?.scrollIntoView({ block: "start" });
+  st.chip = null;
+  if (kind === "all") { st.owner = ""; st.sort = "newest"; st.open = autoOpenId(); }
+  else if (kind === "active" && active) { st.owner = active[0]; st.chip = `Most active: ${active[0]}`; st.open = autoOpenId(); }
+  else if (kind === "edge" && edgeT) { st.owner = ""; st.sort = "edge"; st.open = edgeT.id; st.chip = "Biggest edge"; }
+  else if (kind === "grade" && best) { st.owner = ""; st.sort = "grade"; st.open = best.id; st.chip = "Highest-graded side"; }
+  logView();
+  document.getElementById("deals-list")?.scrollIntoView({ block: "start" });
 };
 
-function promptCard(completed) {
+window.clearDealsChip = () => {
+  const st = dealsState();
+  st.chip = null;
+  st.owner = "";
+  st.sort = "newest";
+  st.open = autoOpenId();
+  logView();
+};
+
+function promptCard(completed, inMachine) {
   const week = S.live?.mp || Math.max(...completed.map((t) => t.mp || 0), 1);
   const prompt = TRADE_PROMPTS[week % TRADE_PROMPTS.length];
   return `<div class="card trade-prompt">
     <div><div class="lab">This week's trade prompt</div><div class="prompt-text">${esc(prompt)}</div></div>
-    <button class="pill pill-btn" onclick="setTradeView('machine')">Open the Trade Machine →</button>
+    ${inMachine ? "" : `<button class="pill pill-btn" onclick="setTradeView('machine')">Open the Trade Machine →</button>`}
   </div>`;
 }
 
@@ -1914,17 +1949,18 @@ function browserControls(completed) {
   const owners = [...new Set(completed.flatMap((t) => [t.team_a.owner, t.team_b.owner]).filter(Boolean))].sort();
   return `<div class="deals-controls">
     <label>Owner <select onchange="setDealsOwner(this.value)" aria-label="Filter receipts by owner">
-      <option value="">Everyone</option>
+      <option value="">All owners</option>
       ${owners.map((o) => `<option value="${esc(o)}" ${st.owner === o ? "selected" : ""}>${esc(o)}</option>`).join("")}
     </select></label>
     <label>Sort <select onchange="setDealsSort(this.value)" aria-label="Sort receipts">
-      ${[["newest", "Newest first"], ["edge", "Biggest edge"], ["grade", "Best grade"]].map(([k, l]) => `<option value="${k}" ${st.sort === k ? "selected" : ""}>${l}</option>`).join("")}
+      ${[["newest", "Newest"], ["edge", "Biggest edge"], ["grade", "Best grade"]].map(([k, l]) => `<option value="${k}" ${st.sort === k ? "selected" : ""}>${l}</option>`).join("")}
     </select></label>
   </div>`;
 }
 
 function browserList(completed) {
   const st = dealsState();
+  const fresh = freshTrade();
   const byDate = (a, b) => (b.date || 0) - (a.date || 0);
   const list = completed.filter((t) => !st.owner || t.team_a.owner === st.owner || t.team_b.owner === st.owner);
   if (st.sort === "edge") list.sort((a, b) => tradeEdge(b) - tradeEdge(a) || byDate(a, b));
@@ -1934,38 +1970,67 @@ function browserList(completed) {
   } else list.sort(byDate);
   if (!list.length) return `<div class="card empty" style="margin-top:10px"><h3>No deals for ${esc(st.owner)} yet</h3></div>`;
   return list.map((t) => `<div class="trade-compact" id="receipt-${t.id}">
-      ${compactHead(t, true)}
+      ${feedHead(t, !!fresh && fresh.id === t.id)}
       ${st.open === t.id ? receiptCard(t) : ""}
     </div>`).join("");
 }
 
-window.setDealsOwner = (o) => { dealsState().owner = o; dealsView(); };
-window.setDealsSort = (s) => { dealsState().sort = s; dealsView(); };
-window.toggleReceipt = (id) => { const st = dealsState(); st.open = st.open === id ? null : id; dealsView(); };
+window.setDealsOwner = (o) => { const st = dealsState(); st.owner = o; st.chip = null; st.open = autoOpenId(); logView(); };
+window.setDealsSort = (s) => { const st = dealsState(); st.sort = s; st.chip = null; st.open = autoOpenId(); logView(); };
+window.toggleReceipt = (id) => {
+  const st = dealsState();
+  const opening = st.open !== id;
+  st.open = opening ? id : null;
+  if (opening) st.scrollTo = id;
+  logView();
+};
 window.openTradeReceipt = (id) => {
   const st = dealsState();
+  st.owner = "";
+  st.chip = null;
+  st.mini[id] = "day";
   st.open = id;
-  st.scroll = true;
-  S.tradeView = "deals";
+  st.scrollTo = id;
+  S.tradeView = "log";
   if (S.tab === "matchups" && subTab("matchups", "scoreboard") === "trades") tradesTab();
   else { setSub("matchups", "trades"); go("matchups"); }
 };
-window.toggleWhy = (btn) => { const body = btn.nextElementSibling; if (body) body.hidden = !body.hidden; };
+window.setReceiptTab = (id, tab) => {
+  dealsState().mini[id] = tab;
+  logView();
+  document.getElementById("receipt-" + id)?.scrollIntoView({ block: "nearest" });
+};
 
+/* Expanded receipt: a Trade Day | Since Then mini-switcher instead of a stack.
+   Trade Day carries the frozen grade breakdown and the reasoning, shown
+   directly; Since Then carries the hindsight grades and the actuals. */
 function receiptCard(t) {
-  const v = t.verdict || {};
-  const cls = v.classification || {};
-  const ga = t.grade_a || {};
-  const gb = t.grade_b || {};
-  const pA = t.players_a.map((p) => p.name).join(", ");
-  const pB = t.players_b.map((p) => p.name).join(", ");
+  const st = dealsState();
+  const tab = st.mini[t.id] || "day";
+  const cls = (t.verdict || {}).classification || {};
+  const tooEarly = !t.since?.hindsight;
   const pAIds = JSON.stringify(t.players_a.map((p) => p.id));
   const pBIds = JSON.stringify(t.players_b.map((p) => p.id));
-  const outcome = v.outcome || "fair_trade";
-  const outcomeLabel = v.outcome_label || "Fair Trade";
   const tagsHtml = (cls.tags || []).map((tag) => `<span class="pill">${esc(tag)}</span>`).join(" ");
+  return `<div class="trade-receipt">
+    <div class="seg mini-seg">
+      <button class="${tab === "day" ? "on" : ""}" onclick="setReceiptTab('${t.id}','day')">Trade Day</button>
+      <button class="${tab === "since" ? "on" : ""}" onclick="setReceiptTab('${t.id}','since')">Since Then${tooEarly ? " · too early" : ""}</button>
+    </div>
+    ${tab === "day" ? tradeDayPanel(t) : sincePanel(t)}
+    <div class="receipt-foot">
+      <div class="receipt-meta">${tagsHtml}</div>
+      <button class="pill pill-btn" onclick='loadTradeInMachine(${t.team_a.id}, ${t.team_b.id}, ${pAIds}, ${pBIds})'>Load in Trade Machine →</button>
+    </div>
+  </div>`;
+}
 
-  const side = (team, g, players) => `
+function tradeDayPanel(t) {
+  const v = t.verdict || {};
+  const ga = t.grade_a || {};
+  const gb = t.grade_b || {};
+  const fmtScore = (g) => (g.score !== undefined ? (g.score > 0 ? `+${g.score.toFixed(2)}` : g.score.toFixed(2)) : "0.00");
+  const side = (team, g) => `
     <div class="receipt-mgr-card">
       <div class="receipt-mgr-head">
         <div class="receipt-mgr-info">
@@ -1974,81 +2039,68 @@ function receiptCard(t) {
         </div>
         <span class="grade-badge ${gradeClass(g.grade)}">${g.grade || "C"}</span>
       </div>
-      <div class="receipt-players-box">
-        <b>Acquired:</b> ${esc(players)}
-      </div>
-      <div style="font-size:12px;color:var(--muted);margin-top:2px">
-        <span>Weekly Net: <b>${g.score !== undefined ? (g.score > 0 ? `+${g.score.toFixed(2)}` : g.score.toFixed(2)) : "0.00"} cats/wk</b></span>
-      </div>
-      <div class="why">
-        <button class="pill pill-btn" onclick="toggleWhy(this)">Why this grade?</button>
-        <div class="why-body" hidden>
-          ${g.fit_benefit ? `<div><b>Fit:</b> ${esc(g.fit_benefit)}</div>` : ""}
-          ${g.cost_risk ? `<div><b>Risk:</b> ${esc(g.cost_risk)}</div>` : ""}
-          <div><b>Confidence:</b> ${esc(g.confidence || "High")}${g.confidence_reason ? ` · ${esc(g.confidence_reason)}` : ""}</div>
-        </div>
+      <div class="grade-lines">
+        <div><span>Weekly Net</span><b>${fmtScore(g)} cats/wk</b></div>
+        ${g.fit_benefit ? `<div><span>Fit benefit</span><b>${esc(g.fit_benefit)}</b></div>` : ""}
+        ${g.cost_risk ? `<div><span>Cost risk</span><b>${esc(g.cost_risk)}</b></div>` : ""}
+        <div><span>Confidence</span><b>${esc(g.confidence || "High")}</b></div>
       </div>
     </div>`;
-
-  return `<div class="trade-receipt">
-    <div class="receipt-top">
-      <div class="receipt-meta">
-        <span class="outcome-pill ${outcome}">${esc(outcomeLabel)}</span>
-        <span class="pill">Week ${t.mp}</span>
-        <span class="pill">${esc(cls.name || "Trade Receipt")}</span>
-        ${tagsHtml}
-        <span class="pill">Graded on trade day${t.date ? ` · ${tradeDateLabel(t.date)}` : ""}</span>
-      </div>
-      <button class="pill pill-btn" onclick='loadTradeInMachine(${t.team_a.id}, ${t.team_b.id}, ${pAIds}, ${pBIds})'>Load in Trade Machine →</button>
-    </div>
-
-    ${cls.roast ? `
-      <div class="receipt-quote-box">
-        <div class="receipt-roast">${esc(cls.roast)}</div>
-      </div>` : ""}
-
+  const whySide = (team, g) => (g.fit_benefit || g.cost_risk || g.confidence_reason) ? `
+    <div class="why-line"><b>${esc(team.owner || team.name)}:</b>${g.fit_benefit ? ` Fit: ${esc(g.fit_benefit)}.` : ""}${g.cost_risk ? ` Risk: ${esc(g.cost_risk)}.` : ""}${g.confidence_reason ? ` Confidence ${esc((g.confidence || "High").toLowerCase())}: ${esc(g.confidence_reason)}.` : ""}</div>` : "";
+  return `
+    <div class="receipt-meta" style="margin-bottom:8px"><span class="pill">Graded on trade day${t.date ? ` · ${tradeDateLabel(t.date)}` : ""}</span></div>
     <div class="receipt-sides">
-      ${side(t.team_a, ga, pA)}
-      ${side(t.team_b, gb, pB)}
+      ${side(t.team_a, ga)}
+      ${side(t.team_b, gb)}
     </div>
-    ${sinceBlock(t)}
-  </div>`;
+    <div class="why-block">
+      <div class="lab">Why it graded this way</div>
+      ${v.reason ? `<div class="why-line">${esc(v.reason)}</div>` : ""}
+      ${whySide(t.team_a, ga)}
+      ${whySide(t.team_b, gb)}
+    </div>`;
 }
 
-/* "Since the trade": what the acquired players actually did for their new
-   team, plus a hindsight grade rerun on those actuals. The frozen trade-day
-   grade above never changes; this block is computed fresh by the pipeline. */
+/* "Since Then": what the acquired players actually did for their new team,
+   plus a hindsight grade rerun on those actuals. The frozen trade-day grade
+   never changes; this block is computed fresh by the pipeline. */
 function sinceLine(p) {
   if (!p.gp) return `<div class="since-line"><b>${esc(p.name)}</b> · No games yet</div>`;
   const pctFmt = (v) => (v ? v.toFixed(3).replace(/^0/, "") : ".000");
   return `<div class="since-line"><b>${esc(p.name)}</b> · ${p.gp} GP · ${p.pts.toFixed(1)}p ${p.reb.toFixed(1)}r ${p.ast.toFixed(1)}a ${p.stl.toFixed(1)}s ${p.blk.toFixed(1)}b ${p.tpm.toFixed(1)} 3pm · ${pctFmt(p.fg_pct)} FG · ${pctFmt(p.ft_pct)} FT · ${p.to.toFixed(1)} TO</div>`;
 }
 
-function sinceBlock(t) {
+function sincePanel(t) {
   const s = t.since;
-  if (!s) return "";
+  if (!s) return `<div class="sub" style="margin-top:8px">No games logged since this deal yet.</div>`;
   const h = s.hindsight;
-  const sideCol = (team, players, hg) => `
+  const pair = (team, frozen, hg) => `
+    <div class="since-pair-side">
+      <span class="since-pair-name">${esc(team.owner || team.name)}</span>
+      <span class="grade-badge sm ${gradeClass(frozen)}">${frozen || "C"}</span>
+      <span class="since-arrow">→</span>
+      ${hg ? `<span class="grade-badge sm ${gradeClass(hg.grade)}">${hg.grade}</span>` : `<span class="sub">not graded</span>`}
+    </div>`;
+  const sideCol = (team, players) => `
     <div class="receipt-mgr-card">
       <div class="receipt-mgr-head">
         <div class="receipt-mgr-info">
           <span class="receipt-mgr-name">${esc(team.name)}</span>
           <span class="receipt-mgr-owner">${esc(team.owner || "")}</span>
         </div>
-        ${hg ? `<span class="grade-badge ${gradeClass(hg.grade)}">${hg.grade}</span>` : ""}
       </div>
-      ${players.map(sinceLine).join("")}
+      ${(players || []).map(sinceLine).join("")}
     </div>`;
   return `<div class="since-box">
     <div class="since-head">
-      <span class="pill">Since the trade</span>
-      ${h ? `<span class="pill">Hindsight grades</span>` : ""}
       <span class="sub">Through ${esc(s.through || "")}</span>
     </div>
-    ${s.too_early ? `<div class="sub">Too early to grade: ${Math.min(s.games_a, s.games_b)} player games on the thin side since the deal. Actuals so far:</div>` : ""}
+    ${h ? `<div class="since-pairs">${pair(t.team_a, t.grade_a?.grade, h.grade_a)}${pair(t.team_b, t.grade_b?.grade, h.grade_b)}</div>`
+      : `<div class="sub">Too early to grade: ${Math.min(s.games_a || 0, s.games_b || 0)} player games on the thin side since the deal. Actuals so far:</div>`}
     <div class="receipt-sides">
-      ${sideCol(t.team_a, s.a, h?.grade_a)}
-      ${sideCol(t.team_b, s.b, h?.grade_b)}
+      ${sideCol(t.team_a, s.a)}
+      ${sideCol(t.team_b, s.b)}
     </div>
   </div>`;
 }
