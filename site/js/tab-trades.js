@@ -228,18 +228,18 @@ function machineView() {
           <label class="tr-label">Team A ${teamSelect(tA.id, tA.id, tB.id, "setTradeA")}</label>
           <span class="pill">${selA.length} selected</span>
         </div>
-        <div class="tr-list">${rA.length ? rA.map((p) => playerRow(p, "sendA")).join("") : '<div class="sub" style="padding:12px">No roster data available.</div>'}</div>
+        <div class="tr-list">${rA.length ? rA.map((p) => playerRow(p, "sendA")).join("") : '<div class="sub p-3">No roster data available.</div>'}</div>
       </div>
       <div class="card tr-side">
         <div class="tr-head">
           <label class="tr-label">Team B ${teamSelect(tB.id, tB.id, tA.id, "setTradeB")}</label>
           <span class="pill">${selB.length} selected</span>
         </div>
-        <div class="tr-list">${rB.length ? rB.map((p) => playerRow(p, "sendB")).join("") : '<div class="sub" style="padding:12px">No roster data available.</div>'}</div>
+        <div class="tr-list">${rB.length ? rB.map((p) => playerRow(p, "sendB")).join("") : '<div class="sub p-3">No roster data available.</div>'}</div>
       </div>
     </div>
     ${hasSelection ? renderTradeImpact(tA, tB, selA, selB, d, rosters) : `
-      <div class="card empty" style="margin-top:14px">
+      <div class="card empty mt-4">
         <p class="sub">Pick players on each side to test a trade.</p>
       </div>`}`;
 }
@@ -470,16 +470,16 @@ function renderTradeImpact(tA, tB, selA, selB, d, rosters) {
   }).join("");
 
   return `
-    ${S.trade?.replayed ? `<div class="sub" style="margin-top:10px">Uses current rosters, so the simulated grade can differ from the frozen trade-day grade.</div>` : ""}
+    ${S.trade?.replayed ? `<div class="sub mt-3">Uses current rosters, so the simulated grade can differ from the frozen trade-day grade.</div>` : ""}
     ${vacA !== 0 ? `
-      <div class="receipt-waiver-notice" style="margin-top:14px">
+      <div class="receipt-waiver-notice mt-4">
         <div>
           <b>${Math.max(nA, nB)}-for-${Math.min(nA, nB)} extra spot:</b>
           ${vacA > 0 ? `${esc(tA.name)} adds waiver average (${(rep.pts * vacA).toFixed(1)}p / ${(rep.reb * vacA).toFixed(1)}r). ${esc(tB.name)} drops a player.` : `${esc(tB.name)} adds waiver average (${(rep.pts * vacB).toFixed(1)}p / ${(rep.reb * vacB).toFixed(1)}r). ${esc(tA.name)} drops a player.`}
         </div>
       </div>` : ""}
 
-    <div class="trade-receipt" style="margin-top:14px">
+    <div class="trade-receipt mt-4">
       <div class="tc2-face">
         ${faceOffSide(selB, tA.owner_name, gradeA, tA.name)}
         <div class="tc2-swap">⇄</div>
@@ -509,8 +509,8 @@ function tradesTab() {
   panel().innerHTML = `<h1>Trades</h1>
     <div class="sub">Every completed deal, graded on trade day and since.</div>
     <div class="toolbar"><div class="seg">
-      <button class="${S.tradeView === "log" ? "on" : ""}" onclick="setTradeView('log')">Trades</button>
-      <button class="${S.tradeView === "machine" ? "on" : ""}" onclick="setTradeView('machine')">Trade Machine</button>
+      <button class="${S.tradeView === "log" ? "on" : ""}" aria-pressed="${S.tradeView === "log"}" onclick="setTradeView('log')">Trades</button>
+      <button class="${S.tradeView === "machine" ? "on" : ""}" aria-pressed="${S.tradeView === "machine"}" onclick="setTradeView('machine')">Trade Machine</button>
     </div></div>
     <div id="trade-view"></div>`;
   if (S.tradeView === "machine") machineView();
@@ -550,7 +550,7 @@ function logView() {
   const st = dealsState();
   const completed = [...(S.trades?.completed || [])];
   if (!completed.length) {
-    el.innerHTML = `<div class="card empty" style="margin-top:10px">
+    el.innerHTML = `<div class="card empty mt-3">
       <h3>No completed trades yet</h3>
       <p class="sub">When a deal gets done, it shows up here.</p>
     </div>`;
@@ -602,7 +602,7 @@ function browserList(completed) {
   const list = completed
     .filter((t) => !st.owner || t.team_a.owner === st.owner || t.team_b.owner === st.owner)
     .sort((a, b) => (b.date || 0) - (a.date || 0));
-  if (!list.length) return `<div class="card empty" style="margin-top:10px"><h3>No deals for ${esc(st.owner)} yet</h3></div>`;
+  if (!list.length) return `<div class="card empty mt-3"><h3>No deals for ${esc(st.owner)} yet</h3></div>`;
   return list.map((t) => tradeCard(t, !!fresh && fresh.id === t.id)).join("");
 }
 
@@ -690,8 +690,8 @@ function analysisHtml(t) {
   const pBIds = JSON.stringify(t.players_b.map((p) => p.id));
   return `<div class="ana">
     <div class="ana-tabs">
-      <button class="ana-tab${tab === "day" ? " on" : ""}" onclick="setReceiptTab('${t.id}','day')">Trade Day</button>
-      <button class="ana-tab${tab === "since" ? " on" : ""}" onclick="setReceiptTab('${t.id}','since')">Since Then${tooEarly ? " · too early" : ""}</button>
+      <button class="ana-tab${tab === "day" ? " on" : ""}" aria-pressed="${tab === "day"}" onclick="setReceiptTab('${t.id}','day')">Trade Day</button>
+      <button class="ana-tab${tab === "since" ? " on" : ""}" aria-pressed="${tab === "since"}" onclick="setReceiptTab('${t.id}','since')">Since Then${tooEarly ? " · too early" : ""}</button>
     </div>
     ${tab === "day" ? tradeDayPanel(t) : sincePanel(t)}
     <div class="ana-foot">
@@ -730,7 +730,7 @@ function tradeDayPanel(t) {
     <div class="ana-full">
       <button class="ana-full-btn" id="fullbtn-${t.id}" onclick="toggleFullNumbers('${t.id}')">Full numbers ▾</button>
       <div class="ana-full-body" id="full-${t.id}" hidden>
-        <div class="sub" style="margin-bottom:6px">Graded on trade day${t.date ? ` · ${tradeDateLabel(t.date)}` : ""}</div>
+        <div class="sub mb-2">Graded on trade day${t.date ? ` · ${tradeDateLabel(t.date)}` : ""}</div>
         <div class="receipt-sides">
           ${fullSide(t.team_a, ga)}
           ${fullSide(t.team_b, gb)}
@@ -769,7 +769,7 @@ function sinceRow(p) {
 
 function sincePanel(t) {
   const s = t.since;
-  if (!s) return `<div class="sub" style="margin-top:8px">No games logged since this deal yet.</div>`;
+  if (!s) return `<div class="sub mt-2">No games logged since this deal yet.</div>`;
   const h = s.hindsight;
   const shiftSide = (team, frozen, hg) => `
     <div class="ana-shift-side">

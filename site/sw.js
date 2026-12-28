@@ -14,7 +14,7 @@ self.addEventListener("activate", (e) => e.waitUntil(
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin || url.search.includes("t=")) return;
-  const hashed = url.search.includes("v=") || /\/app\.[0-9a-f]{8}\.js$/.test(url.pathname);
+  const hashed = url.search.includes("v=") || /\/(?:app\.[0-9a-f]{8}\.js|style\.[0-9a-f]{8}\.css)$/.test(url.pathname);
   if (hashed) {
     e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
       const copy = res.clone();

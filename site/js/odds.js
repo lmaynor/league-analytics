@@ -11,7 +11,7 @@ function oddsHeader(L) {
     ${top.length ? `<h2>Biggest Category Swings</h2>
     <div class="sweatlist">${top.map((s, k) => swingChip(s, k)).join("")}</div>` : ""}
     <div class="toolbar"><span class="sub">Sort categories</span>
-      <div class="seg"><button class="${S.sort === "sweat" ? "on" : ""}" onclick="setSort('sweat')">Closest first</button><button class="${S.sort === "std" ? "on" : ""}" onclick="setSort('std')">Standard order</button></div></div>`;
+      <div class="seg"><button class="${S.sort === "sweat" ? "on" : ""}" aria-pressed="${S.sort === "sweat"}" onclick="setSort('sweat')">Closest first</button><button class="${S.sort === "std" ? "on" : ""}" aria-pressed="${S.sort === "std"}" onclick="setSort('std')">Standard order</button></div></div>`;
 }
 function swingChip(s, k) {
   const homeFav = s.p_home >= 1 - s.p_home - s.p_tie;
@@ -61,7 +61,7 @@ function oddsCard(m) {
         <div class="tm a">${esc(m.away_name)}<small>${esc(m.away_owner)}</small></div>
       </div>
       <div class="wp"><div class="h" style="width:${ph * 100}%">${ph >= .12 ? pct(ph) : ""}</div>${pt >= .03 ? `<div class="t" style="width:${pt * 100}%">${pt >= .08 ? "tie" : ""}</div>` : ""}<div class="a" style="width:${pa * 100}%">${pa >= .12 ? pct(pa) : ""}</div></div>
-      <div class="sub" style="margin-top:4px">Projected finish ${m.exp_home_cats.toFixed(1)} – ${m.exp_away_cats.toFixed(1)} categories</div>
+      <div class="sub mt-1">Projected finish ${m.exp_home_cats.toFixed(1)} – ${m.exp_away_cats.toFixed(1)} categories</div>
     </div>
     ${rollChart(m)}
     <div class="cats">${cats.map((c) => catRow(m, c, maxSweat)).join("")}</div>

@@ -71,9 +71,31 @@ JS_ORDER = ["core.js", "odds.js", "tab-scoreboard.js", "tab-standings.js", "tab-
             "tab-categories.js", "tab-cheerios.js", "tab-trades.js", "tab-history.js", "main.js"]
 
 
+def _minify_js(text):
+    """Minify the generated bundle. The sources stay readable; only the shipped
+    artifact shrinks. Falls back to the raw text if the minifier is unavailable,
+    so a missing dependency can never break the build."""
+    try:
+        import rjsmin
+        return rjsmin.jsmin(text)
+    except Exception:
+        return text
+
+
+def _minify_css(text):
+    """Minify the stylesheet into its generated style.<hash>.css form (same
+    fallback rule as _minify_js: raw text rather than a broken build)."""
+    try:
+        import csscompressor
+        return csscompressor.compress(text)
+    except Exception:
+        return text
+
+
 def stamp_assets(root=None):
-    """Bundle the client scripts into one hashed app.<hash>.js, and add ?v=<content hash>
-    to the stylesheet and icon links so browsers never serve stale files."""
+    """Bundle the client scripts into one minified, hashed app.<hash>.js, ship the
+    stylesheet as a minified, hashed style.<hash>.css, and add ?v=<content hash>
+    to the icon links so browsers never serve stale files."""
     import hashlib
     import re
     from pathlib import Path
@@ -83,7 +105,7 @@ def stamp_assets(root=None):
     original = html
 
     js_dir = root / "site" / "js"
-    bundle = "\n;\n".join((js_dir / name).read_text(encoding="utf-8") for name in JS_ORDER)
+    bundle = _minify_js("\n;\n".join((js_dir / name).read_text(encoding="utf-8") for name in JS_ORDER))
     digest = hashlib.md5(bundle.encode("utf-8")).hexdigest()[:8]
     for stale in js_dir.glob("app.*.js"):
         stale.unlink()
@@ -91,12 +113,25 @@ def stamp_assets(root=None):
     html = re.sub(r'(?:<script src="js/[\w.-]+\.js(?:\?v=\w+)?"></script>\s*)+',
                   f'<script src="js/app.{digest}.js"></script>\n', html)
 
+    # The stylesheet ships as a generated minified file under a content hash,
+    # the same pattern as the JS bundle: style.css itself stays the readable
+    # source, and the hash in the filename is what the service worker keys on.
+    site_dir = root / "site"
+    css = _minify_css((site_dir / "style.css").read_text(encoding="utf-8"))
+    css_digest = hashlib.md5(css.encode("utf-8")).hexdigest()[:8]
+    for stale in site_dir.glob("style.[0-9a-f]*.css"):
+        if stale.name != f"style.{css_digest}.css":
+            stale.unlink()
+    (site_dir / f"style.{css_digest}.css").write_text(css, encoding="utf-8")
+    html = re.sub(r'href="(?:style\.css|style\.[0-9a-f]{8}\.css)(?:\?v=\w+)?"',
+                  f'href="style.{css_digest}.css"', html)
+
     def tag(m):
         path = root / "site" / m.group(2)
         digest = hashlib.md5(path.read_bytes()).hexdigest()[:8] if path.exists() else "0"
         return f'{m.group(1)}{m.group(2)}?v={digest}"'
 
-    new = re.sub(r'((?:src|href)=")((?:style\.css|img/[\w-]+\.(?:png|svg)))(?:\?v=\w+)?"', tag, html)
+    new = re.sub(r'((?:src|href)=")((?:img/[\w-]+\.(?:png|svg)))(?:\?v=\w+)?"', tag, html)
     # Write whenever the finished page differs from disk, not only when the
     # style/image stamps moved: a JS-only change swaps the bundle above, and
     # gating on the tag substitution alone left index.html pointing at the
