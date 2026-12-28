@@ -1,5 +1,6 @@
-/* Scoreboard: the current matchup week. Compact shows scores; Full adds live odds, the closest
-   categories and who plays tonight. Auto picks Full on the final day of the week. */
+/* Scoreboard: the current matchup week. Compact shows scores, the win-chance bar and the
+   rolling trail; Full (the Sweat Board) adds per-category odds, the closest categories and
+   who plays tonight. Auto picks Full on the final day of the week. */
 const todayET = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const isFinalDay = (L) => !!(L?.active && (L.final_day || L.end_date === todayET()));
 function detailMode(L) {
@@ -18,8 +19,13 @@ function odds_(lm, id) {
 /* Phones: a strip of matchup tiles over a swipe-and-snap row of cards, like a native scoreboard. */
 const isPhone = () => window.matchMedia("(max-width: 599px)").matches;
 function tiles(list) {
-  return `<div class="tiles" id="tiles" style="--n:${list.length}">${list.map((x, i) => `<button class="tile${i === 0 ? " on" : ""}" aria-pressed="${i === 0}" onclick="goCard(${i})" aria-label="${esc(x.h)} versus ${esc(x.a)}">
-    <span class="tt">${esc(x.h)}</span><b>${x.hw}–${x.aw}${x.t ? `–${x.t}` : ""}</b><span class="tt">${esc(x.a)}</span></button>`).join("")}</div>`;
+  const first = (n) => esc(String(n).split(" ")[0]);
+  return `<div class="tiles" id="tiles" style="--n:${list.length}">${list.map((x, i) => {
+    const lead = leadOf(x.hw, x.aw, x.t);
+    const row = (side, name, num) => `<span class="${lead === side ? "trow lead" : "trow"}"><span class="tn">${first(name)}</span><b class="tv">${num}</b></span>`;
+    return `<button class="${i === 0 ? "tile on" : "tile"}" aria-pressed="${i === 0}" onclick="goCard(${i})" aria-label="${esc(x.h)} versus ${esc(x.a)}">
+    ${row("h", x.h, x.hw)}
+    ${row("a", x.a, x.aw)}${x.t ? `<span class="ttie">${x.t} tied</span>` : ""}</button>`; }).join("")}</div>`;
 }
 const deckStep = (deck) => deck.firstElementChild.offsetWidth + 12;  // card width plus the gap
 window.goCard = (i) => {
@@ -79,12 +85,13 @@ function scoreCard(m, d, lm) {
   const h = d.teams[m.home], a = d.teams[m.away];
   const tag = m.tier !== "NONE" ? (m.tier.startsWith("WINNERS") ? "Playoffs" : "Consolation") : lm ? "Live" : "Final";
   const lockNote = lm?.hidden ? `<div class="sub mt-2">Odds unlock when every starter has tipped off (${lm.lock.home[0] + lm.lock.away[0]} of ${lm.lock.home[1] + lm.lock.away[1]} locked).</div>` : "";
-  const odds = lm && !lm.hidden ? `<div class="wp"><div class="h" style="width:${lm.p_home_win * 100}%">${lm.p_home_win >= .12 ? pct(lm.p_home_win) : ""}</div>${lm.p_tie >= .03 ? `<div class="t" style="width:${lm.p_tie * 100}%"></div>` : ""}<div class="a" style="width:${lm.p_away_win * 100}%">${lm.p_away_win >= .12 ? pct(lm.p_away_win) : ""}</div></div>${lm.p_tie > 0.03 ? `<div class="sub mt-1">Tie ${pct(lm.p_tie)}</div>` : ""}` : "";
+  const odds = lm && !lm.hidden ? `<div class="wp"><div class="h" style="width:${lm.p_home_win * 100}%">${lm.p_home_win >= .12 ? pct(lm.p_home_win) : ""}</div>${lm.p_tie >= .03 ? `<div class="t" style="width:${lm.p_tie * 100}%"></div>` : ""}<div class="a" style="width:${lm.p_away_win * 100}%">${lm.p_away_win >= .12 ? pct(lm.p_away_win) : ""}</div></div><div class="sub mt-1">Win chance${lm.p_tie > 0.03 ? ` (tie ${pct(lm.p_tie)})` : ""}</div>` : "";
   return `<div class="card mu">
-    <div class="mu-head"><div class="teams">
+    <div class="mu-head"><div class="teams"${lm ? ` data-lead="${leadOf(m.hw, m.aw, m.t)}"` : ""}>
       <div class="tm h ${m.hw > m.aw ? "" : "dim"}">${esc(h.name)}<small>${esc(h.owner_name)}</small></div>
       <div class="score">${m.hw}–${m.aw}${m.t ? `–${m.t}` : ""}<small>${tag}</small></div>
       <div class="tm a ${m.aw > m.hw ? "" : "dim"}">${esc(a.name)}<small>${esc(a.owner_name)}</small></div></div>${odds}${lockNote}</div>
+    ${lm ? rollChart(lm) : ""}
     <div class="cats">${d.cats.map((c) => { const l = lead(c.id);
       return `<div class="cat sb noclick"><div class="v h ${l > 0 ? "win" : l < 0 ? "lose" : ""}">${fmt(m.hs[c.id], c.id)}</div>
         <div class="mid"><div class="lab">${c.label}${odds_(lm, c.id)}</div></div><div class="v a ${l < 0 ? "win" : l > 0 ? "lose" : ""}">${fmt(m.as[c.id], c.id)}</div></div>`; }).join("")}</div>${cheeriosBlock(m, h, a)}${swapsBlock(m, h, a)}</div>`;
