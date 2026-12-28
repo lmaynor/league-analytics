@@ -19,13 +19,10 @@ function odds_(lm, id) {
 /* Phones: a strip of matchup tiles over a swipe-and-snap row of cards, like a native scoreboard. */
 const isPhone = () => window.matchMedia("(max-width: 599px)").matches;
 function tiles(list) {
-  const first = (n) => esc(String(n).split(" ")[0]);
   return `<div class="tiles" id="tiles" style="--n:${list.length}">${list.map((x, i) => {
     const lead = leadOf(x.hw, x.aw, x.t);
-    const row = (side, name, num) => `<span class="${lead === side ? "trow lead" : "trow"}"><span class="tn">${first(name)}</span><b class="tv">${num}</b></span>`;
     return `<button class="${i === 0 ? "tile on" : "tile"}" aria-pressed="${i === 0}" onclick="goCard(${i})" aria-label="${esc(x.h)} versus ${esc(x.a)}">
-    ${row("h", x.h, x.hw)}
-    ${row("a", x.a, x.aw)}${x.t ? `<span class="ttie">${x.t} tied</span>` : ""}</button>`; }).join("")}</div>`;
+    <span class="${lead === "h" ? "tt lead" : "tt"}">${esc(x.h)}</span><b>${x.hw}–${x.aw}${x.t ? `–${x.t}` : ""}</b><span class="${lead === "a" ? "tt lead" : "tt"}">${esc(x.a)}</span></button>`; }).join("")}</div>`;
 }
 const deckStep = (deck) => deck.firstElementChild.offsetWidth + 12;  // card width plus the gap
 window.goCard = (i) => {
