@@ -6,8 +6,6 @@ const CAT_LABELS = { 0: "PTS", 6: "REB", 3: "AST", 2: "STL", 1: "BLK", 17: "3PM"
 const STAT_KEYS = { 0: "pts", 6: "reb", 3: "ast", 2: "stl", 1: "blk", 17: "tpm", 11: "to" };
 const GP_WEEK = 3.25;
 
-const GRADES = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-", "F+", "F", "F-"];
-
 const GRADE_THRESHOLDS = [
   ["A+", 0.80],
   ["A",  0.60],
@@ -43,12 +41,6 @@ function scoreToGrade(score) {
     if (score >= thresh) return grade;
   }
   return "F-";
-}
-
-function gradeClass(grade) {
-  if (!grade) return "grade-c";
-  const letter = grade.charAt(0).toLowerCase();
-  return `grade-${letter}`;
 }
 
 // Polyfill Math.erf if needed
@@ -139,6 +131,7 @@ function initTradeState(teams) {
           match.players_a.map((p) => p.id), match.players_b.map((p) => p.id));
         S.trade.sendA = sel.sendA;
         S.trade.sendB = sel.sendB;
+        S.trade.replayed = true;
       }
     }
     S.trade.initialized = true;
@@ -199,7 +192,7 @@ function faceOffSide(players, ownerLabel, grade, teamLabel) {
 }
 
 function machineView() {
-  const d = D();
+  const d = S.seasons[S.meta.current] || D();
   const teams = [...d.standings].sort((a, b) => a.name.localeCompare(b.name));
   initTradeState(teams);
   const rosters = S.rosters || {};
@@ -247,20 +240,21 @@ function machineView() {
     </div>
     ${hasSelection ? renderTradeImpact(tA, tB, selA, selB, d, rosters) : `
       <div class="card empty" style="margin-top:14px">
-        <h3>Select Players to Simulate</h3>
-        <p class="sub">Choose players on one or both sides. Replaying a completed trade here uses current rosters, so the simulated grade can differ from the frozen trade-day grade.</p>
+        <p class="sub">Pick players on each side to test a trade.</p>
       </div>`}`;
 }
 
 window.setTradeA = (id) => {
   S.trade.teamA = id;
   S.trade.sendA.clear();
+  S.trade.replayed = false;
   machineView();
 };
 
 window.setTradeB = (id) => {
   S.trade.teamB = id;
   S.trade.sendB.clear();
+  S.trade.replayed = false;
   machineView();
 };
 
@@ -277,6 +271,7 @@ window.loadTradeInMachine = (teamAId, teamBId, pAIds, pBIds) => {
   const sel = tradeSelections(teamAId, teamBId, pAIds, pBIds);
   S.trade.sendA = sel.sendA;
   S.trade.sendB = sel.sendB;
+  S.trade.replayed = true;
   S.tradeView = "machine";
   if (S.tab === "matchups" && subTab("matchups", "scoreboard") === "trades") tradesTab();
   else { setSub("matchups", "trades"); go("matchups"); }
@@ -374,45 +369,21 @@ function renderTradeImpact(tA, tB, selA, selB, d, rosters) {
   const diff = +(deltaXA - deltaXB).toFixed(3);
   const absDiff = Math.abs(diff);
   let outcome = "fair_trade";
-  let outcomeLabel = "Fair Trade";
-  let winner = null;
-  let marginStr = "Even balance (within 0.1 cats/wk)";
-  let verdictReason = "A balanced exchange with negligible net shift across weekly matchups.";
 
   if (deltaXA >= 0.12 && deltaXB >= 0.12) {
     outcome = "win_win";
-    outcomeLabel = "Win-Win";
-    marginStr = `Mutual upgrade (+${deltaXA.toFixed(2)} / +${deltaXB.toFixed(2)} cats/wk)`;
-    verdictReason = "Both front offices addressed complementary category needs and improved expected weekly win rates.";
   } else if (deltaXA <= -0.12 && deltaXB <= -0.12) {
     outcome = "lose_lose";
-    outcomeLabel = "Lose-Lose";
-    marginStr = `Mutual regression (${deltaXA.toFixed(2)} / ${deltaXB.toFixed(2)} cats/wk)`;
-    verdictReason = "Both rosters surrendered critical strengths without receiving adequate compensating value.";
   } else if (absDiff >= 0.40) {
     outcome = "clear_win";
-    outcomeLabel = "Clear Win";
-    winner = deltaXA > deltaXB ? tA : tB;
-    marginStr = `+${absDiff.toFixed(2)} cats/wk advantage`;
-    verdictReason = `${winner.name} captured decisive category equity while limiting return concessions.`;
   } else if (absDiff >= 0.14) {
     outcome = "slight_edge";
-    outcomeLabel = "Slight Edge";
-    winner = deltaXA > deltaXB ? tA : tB;
-    marginStr = `+${absDiff.toFixed(2)} cats/wk lean`;
-    verdictReason = `${winner.name} extracted a modest category edge in an otherwise competitive exchange.`;
   } else if (absDiff < 0.04) {
     outcome = "too_close_to_call";
-    outcomeLabel = "Too Close to Call";
-    marginStr = "Dead heat (split advantage)";
-    verdictReason = "Marginal category shifts are too evenly matched to declare a definitive winner.";
   }
 
   // Classification heuristics
-  let clsName = "Clean Business";
-  let clsHeadline = "Fair and square: an equitable exchange with negligible net shift.";
   let clsRoast = "As balanced as a laboratory scale. Neither manager was fleeced, neither manager gloats, and the standings will barely flinch.";
-  const clsTags = [];
 
   const allPlayers = [...selA, ...selB];
   const hasStar = allPlayers.some((p) => (p.pts || 0) >= 24 || ((p.pts || 0) >= 20 && (p.ast || 0) >= 6));
@@ -420,35 +391,17 @@ function renderTradeImpact(tA, tB, selA, selB, d, rosters) {
   const isImbalanced = Math.abs(nA - nB) > 0;
 
   if (outcome === "clear_win" && absDiff >= 0.70) {
-    clsName = "Highway Robbery";
-    clsHeadline = `Highway robbery: ${winner.name} extracted a lopsided heist.`;
     clsRoast = `The league office has questions, the commissioner is sweating, and the group chat is drafting grievance petitions.`;
-    clsTags.push("Lopsided", "Fleece Alert");
   } else if (allPlayers.length >= 4 && hasStar) {
-    clsName = "The Group Chat Is Going to Be Loud";
-    clsHeadline = "Earthquake on the wire: the group chat is going to be loud.";
     clsRoast = "Mute your notifications immediately. A franchise-altering blockbuster just landed, and the hot takes will take days to cool off.";
-    clsTags.push("Blockbuster", "Mega-Deal");
   } else if (outcome === "win_win") {
-    clsName = "Win-Win";
-    clsHeadline = "Two front offices cooking: a rare mutually beneficial deal.";
     clsRoast = "No fleece, no panic. Both managers identified acute roster deficiencies and negotiated like seasoned basketball executives.";
-    clsTags.push("Mutual Upgrade", "Roster Fit");
   } else if (isImbalanced && Math.abs(nA - nB) >= 1) {
-    clsName = "The 2-for-1 Tax";
-    clsHeadline = "Consolidation masterclass: quality traded for quantity.";
     clsRoast = "Never underestimate the roster-spot tax. Unlocking waiver flexibility and consolidating points of attack changes the math.";
-    clsTags.push(`${Math.max(nA, nB)}-for-${Math.min(nA, nB)}`, "Depth Math");
   } else if (hasInj) {
-    clsName = "Injury Roulette";
-    clsHeadline = "The medical staff is sweating: high-stakes health gamble.";
     clsRoast = "Trading for active injury designations is fantasy parkour. If the joints hold up, it looks genius; if not, disasterclass.";
-    clsTags.push("Injury Risk", "Volatility");
   } else if (outcome === "clear_win") {
-    clsName = "Front Office Masterstroke";
-    clsHeadline = `Front office masterstroke: ${winner.name} won the margins.`;
     clsRoast = `A clean, decisive negotiation win without triggering a league veto referendum.`;
-    clsTags.push("Edge", "Decisive");
   }
 
   // Identify category gains / concessions
@@ -517,12 +470,12 @@ function renderTradeImpact(tA, tB, selA, selB, d, rosters) {
   }).join("");
 
   return `
+    ${S.trade?.replayed ? `<div class="sub" style="margin-top:10px">Uses current rosters, so the simulated grade can differ from the frozen trade-day grade.</div>` : ""}
     ${vacA !== 0 ? `
       <div class="receipt-waiver-notice" style="margin-top:14px">
-        <span>ℹ️</span>
         <div>
-          <b>${Math.max(nA, nB)}-for-${Math.min(nA, nB)} Deal Structure:</b>
-          ${vacA > 0 ? `${esc(tA.name)} frees up ${vacA} roster spot${vacA > 1 ? "s" : ""} (adds waiver baseline: ${(rep.pts * vacA).toFixed(1)}p / ${(rep.reb * vacA).toFixed(1)}r). ${esc(tB.name)} absorbs drop cost.` : `${esc(tB.name)} frees up ${vacB} roster spot${vacB > 1 ? "s" : ""} (adds waiver baseline). ${esc(tA.name)} absorbs drop cost.`}
+          <b>${Math.max(nA, nB)}-for-${Math.min(nA, nB)} extra spot:</b>
+          ${vacA > 0 ? `${esc(tA.name)} adds waiver average (${(rep.pts * vacA).toFixed(1)}p / ${(rep.reb * vacA).toFixed(1)}r). ${esc(tB.name)} drops a player.` : `${esc(tB.name)} adds waiver average (${(rep.pts * vacB).toFixed(1)}p / ${(rep.reb * vacB).toFixed(1)}r). ${esc(tA.name)} drops a player.`}
         </div>
       </div>` : ""}
 
@@ -626,7 +579,7 @@ function ownerControls(completed) {
 function tradeCard(t, isNew) {
   const cls = (t.verdict || {}).classification || {};
   const open = dealsState().open === t.id;
-  return `<div class="trade-compact${open ? " is-open" : ""}" id="trade-${t.id}" onclick="toggleTradeCard('${t.id}')" role="button" tabindex="0" aria-expanded="${open}">
+  return `<div class="trade-compact${open ? " is-open" : ""}" id="trade-${t.id}" onclick="toggleTradeCard('${t.id}')" onkeydown="if(event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();toggleTradeCard('${t.id}')}" role="button" tabindex="0" aria-expanded="${open}">
     <div class="tc2-top">
       <span class="tc2-wk">Wk ${t.mp}${isNew ? " · New" : ""}</span>
       <span class="tc2-chev">${open ? "▴" : "▾"}</span>
@@ -690,9 +643,24 @@ window.openTradeReceipt = (id) => {
   st.mini[id] = "day";
   st.open = id;
   S.tradeView = "log";
-  if (S.tab === "matchups" && subTab("matchups", "scoreboard") === "trades") tradesTab();
-  else { setSub("matchups", "trades"); go("matchups"); }
-  document.getElementById("trade-" + id)?.scrollIntoView({ block: "start" });
+  const scrollToCard = () => {
+    const el = document.getElementById("trade-" + id);
+    if (el) el.scrollIntoView({ block: "start" });
+  };
+  if (S.tab === "matchups" && subTab("matchups", "scoreboard") === "trades" && S.trades) {
+    tradesTab();
+    scrollToCard();
+  } else if (S.tab === "matchups" && subTab("matchups", "scoreboard") === "trades") {
+    Promise.all([loadLazy("trades"), loadLazy("rosters")]).then(() => {
+      if (S.tab === "matchups" && subTab("matchups", "scoreboard") === "trades") { tradesTab(); scrollToCard(); }
+    });
+  } else {
+    S.sub.matchups = "trades";
+    store.set("sub-matchups", "trades");
+    go("matchups", { keepScroll: true }).then(() => {
+      if (S.tab === "matchups" && subTab("matchups", "scoreboard") === "trades") scrollToCard();
+    });
+  }
 };
 
 window.setReceiptTab = (id, tab) => {
@@ -774,11 +742,11 @@ function tradeDayPanel(t) {
 function fullSide(team, g) {
   const fmtScore = (x) => (x.score !== undefined ? (x.score > 0 ? `+${x.score.toFixed(2)}` : x.score.toFixed(2)) : "0.00");
   return `
-    <div class="receipt-mgr-card">
-      <div class="receipt-mgr-head">
-        <div class="receipt-mgr-info">
-          <span class="receipt-mgr-name">${esc(team.name)}</span>
-          <span class="receipt-mgr-owner">${esc(team.owner || "")}</span>
+    <div class="ana-pcol">
+      <div class="ana-full-head">
+        <div>
+          <div class="ana-pcol-head">${esc(team.name)}</div>
+          <div class="sub">${esc(team.owner || "")}</div>
         </div>
         <span class="grade-badge ${gradeClass(g.grade)}">${g.grade || "C"}</span>
       </div>

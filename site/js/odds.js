@@ -7,7 +7,7 @@ function oddsHeader(L) {
   const inj = ir?.used ? ` · Injuries per the NBA report of ${new Date(ir.asof).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${ir.teams_pending ? `, ${ir.teams_pending} teams not filed yet` : ""}` : "";
   return `<div class="sub">Odds as of ${asof} · ${L.sims.toLocaleString()} simulations of the rest of the week${inj}</div>
     <div class="banner">${L.final_day ? "Final Day of the Week" : `Week ends ${new Date(L.end_date + "T12:00").toLocaleDateString([], { weekday: "long" })}`}
-      <small>${L.games_left} lineup player-games left across the league</small></div>
+      <small>${L.games_left} lineup starts left across the league</small></div>
     ${top.length ? `<h2>Biggest Category Swings</h2>
     <div class="sweatlist">${top.map((s, k) => swingChip(s, k)).join("")}</div>` : ""}
     <div class="toolbar"><span class="sub">Sort categories</span>
@@ -94,7 +94,6 @@ function detail(m, c) {
   const names = (a) => a.length ? a.map((x) => esc(x.name)).join(", ") : "nobody left";
   const nowGap = (c.hv ?? 0) - (c.av ?? 0);
   const ahead = (c.reverse ? nowGap < 0 : nowGap > 0) ? m.home_name : m.away_name;
-  const behind = ahead === m.home_name ? m.away_name : m.home_name;
   const marg = PCT.has(c.id) ? `${(Math.abs(nowGap) * 100).toFixed(1)} pts` : Math.abs(Math.round(nowGap));
   const projGap = PCT.has(c.id) ? `${(Math.abs(c.gap_mean) * 100).toFixed(1)} pts` : Math.abs(c.gap_mean).toFixed(1);
   const sd = PCT.has(c.id) ? `${(c.gap_sd * 100).toFixed(1)} pts` : c.gap_sd.toFixed(1);
@@ -102,7 +101,7 @@ function detail(m, c) {
   const watchLabel = PCT.has(c.id) ? "most shots left" : "most to add";
   return `<div class="detail" onclick="event.stopPropagation()">
     <div><b>${esc(ahead)}</b> leads ${c.label} by ${marg}. Projected final margin: <b>${esc(leaderProj)}</b> by ${projGap} (typical swing ±${sd}).</div>
-    <div>Winning this category moves the matchup by <b>${Math.round(c.swing * 100)} pts</b> of win probability${c.swing < 0.05 ? " (barely matters)" : ""}.</div>
+    <div>Winning this category swings win chance by <b>${Math.round(c.swing * 100)} pts</b>.</div>
     <div>${esc(m.home_name)}, ${watchLabel}: ${names(c.watch_h)}</div>
     <div>${esc(m.away_name)}, ${watchLabel}: ${names(c.watch_a)}</div></div>`;
 }
@@ -115,5 +114,5 @@ function side(s, name, cls) {
     const t = p.status === "upcoming" ? new Date(p.t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
     return `<span class="chip" title="${esc(p.name)}: ${p.pro} v ${p.opp}"><span class="dot ${p.status}"></span><span class="nm">${esc(initialed(p.name))}</span>${t ? `<em>${t}</em>` : ""}</span>`;
   }).join("");
-  return `<div><h4 class="${cls}">${esc(name)} · ${s.player_games_left} player-games left</h4><div class="chips">${chips || '<span class="sub">No lineup players have a game today</span>'}</div></div>`;
+  return `<div><h4 class="${cls}">${esc(name)} · ${s.player_games_left} starts left</h4><div class="chips">${chips || '<span class="sub">No lineup players have a game today</span>'}</div></div>`;
 }

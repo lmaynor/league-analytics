@@ -8,7 +8,7 @@ function cats() {
   };
   panel().innerHTML = `<h1>${d.season} Category Strength</h1>
     <div class="sub">Color shows distance from the league average. Turnovers are flipped: low is good.</div>
-    <div class="card tbl-wrap" style="margin-top:12px"><table class="catgrid">
+    <div class="card tbl-wrap" style="margin-top:12px"><table class="catgrid sortable">
       <tr><th class="l team">Team</th>${d.cats.map((c) => `<th class="c">${c.label}</th>`).join("")}</tr>
       ${rows.map((r) => `<tr><td class="l team"><b>${esc(r.name)}</b><span class="sub">${esc(r.owner_name)}</span></td>${d.cats.map((c) => {
         const x = r.cat_rank[c.id]; const v = r.strength[c.id];

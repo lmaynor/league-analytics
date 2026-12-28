@@ -2,7 +2,6 @@
    categories and who plays tonight. Auto picks Full on the final day of the week. */
 const todayET = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const isFinalDay = (L) => !!(L?.active && (L.final_day || L.end_date === todayET()));
-const weekDone = (w) => !!w && w.matchups.length > 0 && w.matchups.every((m) => (m.hw + m.aw + (m.t || 0)) >= 9);
 function detailMode(L) {
   const pref = store.get("detail", "auto");
   return pref === "auto" ? (isFinalDay(L) ? "full" : "compact") : pref;
@@ -80,8 +79,7 @@ function scoreCard(m, d, lm) {
   const h = d.teams[m.home], a = d.teams[m.away];
   const tag = m.tier !== "NONE" ? (m.tier.startsWith("WINNERS") ? "Playoffs" : "Consolation") : lm ? "Live" : "Final";
   const lockNote = lm?.hidden ? `<div class="sub" style="margin-top:6px">Odds unlock when every starter has tipped off (${lm.lock.home[0] + lm.lock.away[0]} of ${lm.lock.home[1] + lm.lock.away[1]} locked).</div>` : "";
-  const odds = lm && !lm.hidden ? `<div class="wp"><div class="h" style="width:${lm.p_home_win * 100}%">${lm.p_home_win >= .12 ? pct(lm.p_home_win) : ""}</div>${lm.p_tie >= .03 ? `<div class="t" style="width:${lm.p_tie * 100}%"></div>` : ""}<div class="a" style="width:${lm.p_away_win * 100}%">${lm.p_away_win >= .12 ? pct(lm.p_away_win) : ""}</div></div>
-    <div class="sub" style="margin-top:4px">Win chance${lm.p_tie > 0.03 ? ` (tie ${pct(lm.p_tie)})` : ""}</div>` : "";
+  const odds = lm && !lm.hidden ? `<div class="wp"><div class="h" style="width:${lm.p_home_win * 100}%">${lm.p_home_win >= .12 ? pct(lm.p_home_win) : ""}</div>${lm.p_tie >= .03 ? `<div class="t" style="width:${lm.p_tie * 100}%"></div>` : ""}<div class="a" style="width:${lm.p_away_win * 100}%">${lm.p_away_win >= .12 ? pct(lm.p_away_win) : ""}</div></div>${lm.p_tie > 0.03 ? `<div class="sub" style="margin-top:4px">Tie ${pct(lm.p_tie)}</div>` : ""}` : "";
   return `<div class="card mu">
     <div class="mu-head"><div class="teams">
       <div class="tm h ${m.hw > m.aw ? "" : "dim"}">${esc(h.name)}<small>${esc(h.owner_name)}</small></div>
@@ -102,8 +100,7 @@ function scoreboard() {
   const pref = store.get("detail", "auto");
   const full = isLive && detailMode(L) === "full" && L.matchups.some((m) => !m.hidden);  // nothing to show in Full until a matchup's odds unlock
   const seg = isLive ? `<div class="seg">${[["auto", "Auto"], ["compact", "Compact"], ["full", "Full"]].map(([k, l]) => `<button class="${pref === k ? "on" : ""}" onclick="setDetail('${k}')">${l}</button>`).join("")}</div>` : "";
-  const weekName = (w) => `Week ${w.mp}${w.matchups[0]?.tier?.startsWith("WINNERS") ? " (Playoffs)" : ""}${w.mp === d.current_mp ? (L?.active && L.mp === w.mp ? " (Live)" : weekDone(w) ? " (Final)" : " (Current)") : ""}`;
-  const picker = `<label class="wksel">Week <select onchange="S.week=+this.value;scoreboard()" aria-label="Choose a week">${[...d.weeks].reverse().map((w) => `<option value="${w.mp}"${w.mp === S.week ? " selected" : ""}>${weekName(w)}</option>`).join("")}</select></label>`;
+  const picker = `<label class="wksel">Week <select onchange="S.week=+this.value;scoreboard()" aria-label="Choose a week">${[...d.weeks].reverse().map((w) => `<option value="${w.mp}"${w.mp === S.week ? " selected" : ""}>${weekName(w, d, L)}</option>`).join("")}</select></label>`;
   const toggle = `<div class="toolbar">${seg}${picker}</div>`;
   let body;
   if (full) {
@@ -115,8 +112,9 @@ function scoreboard() {
     const list = w.matchups.map((m) => ({ h: d.teams[m.home].owner_name, a: d.teams[m.away].owner_name, hw: m.hw, aw: m.aw, t: m.t }));
     body = `${tiles(list)}<div class="grid deck" id="deck" style="margin-top:12px">${w.matchups.map((m) => scoreCard(m, d, live(m))).join("")}</div>`;
   }
+  const liveSub = isLive && !full && L.asof_ms ? `<div class="sub">Updated ${new Date(L.asof_ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div>` : "";
   panel().innerHTML = `${toggle}<h1>Week ${S.week} ${full ? "Sweat Board" : "Scoreboard"}</h1>
-    ${isLive ? `<div class="sub">Live snapshot as of the last refresh.</div>` : S.week === d.current_mp ? (weekDone(w) ? `<div class="sub">Final.</div>` : "") : `<div class="sub">Final.</div>`}${body}`;
+    ${isLive ? liveSub : S.week === d.current_mp ? (weekDone(w) ? `<div class="sub">Final.</div>` : "") : `<div class="sub">Final.</div>`}${body}`;
   wireDeck();
 }
 
@@ -143,8 +141,7 @@ function weeklyRecap() {
   }
   const w = d.weeks.find((x) => x.mp === S.week);
   const isLive = !!(L?.active && L.mp === S.week);
-  const weekName = (wk) => `Week ${wk.mp}${wk.matchups[0]?.tier?.startsWith("WINNERS") ? " (Playoffs)" : ""}${wk.mp === d.current_mp ? (L?.active && L.mp === wk.mp ? " (Live)" : weekDone(wk) ? " (Final)" : " (Current)") : ""}`;
-  const picker = `<label class="wksel">Week <select onchange="S.week=+this.value;weeklyRecap()" aria-label="Choose a week">${[...d.weeks].reverse().map((wk) => `<option value="${wk.mp}"${wk.mp === S.week ? " selected" : ""}>${weekName(wk)}</option>`).join("")}</select></label>`;
+  const picker = `<label class="wksel">Week <select onchange="S.week=+this.value;weeklyRecap()" aria-label="Choose a week">${[...d.weeks].reverse().map((wk) => `<option value="${wk.mp}"${wk.mp === S.week ? " selected" : ""}>${weekName(wk, d, L)}</option>`).join("")}</select></label>`;
 
   const currSeason = String(S.season || S.meta.current);
   const awardObj = S.lineup?.seasons?.[currSeason]?.[String(S.week)];
@@ -367,10 +364,7 @@ function weeklyRecap() {
     const cls = v.classification || {};
     const ga = tr.grade_a || {};
     const gb = tr.grade_b || {};
-    const winnerName = v.winner_name || (tr.winner_id ? (tr.winner_id === tr.team_a.id ? tr.team_a.name : tr.team_b.name) : "Even");
-    const pA = tr.players_a.map((p) => p.name).join(", ");
-    const pB = tr.players_b.map((p) => p.name).join(", ");
-    cards.push(`<div class="award-link" onclick="openTradeReceipt('${tr.id}')" role="button" tabindex="0" title="View the full breakdown">${makeAwardCard({
+    cards.push(`<div class="award-link" onclick="openTradeReceipt('${tr.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openTradeReceipt('${tr.id}')}" role="button" tabindex="0" title="View the full breakdown">${makeAwardCard({
       badge: cls.name ? `🤝 ${cls.name}` : "🤝 Blockbuster Trade",
       badgeClass: v.outcome === "clear_win" ? "drama" : v.outcome === "win_win" ? "good" : "drama",
       metric: `${ga.grade || "C"} vs ${gb.grade || "C"}`,
@@ -400,99 +394,8 @@ function weeklyRecap() {
     <div class="awards-grid">
       ${cards.join("")}
     </div>
-    <h2 style="margin-top:28px">Trades Debrief</h2>
-    ${tradesDebrief(S.week)}
     <h2 style="margin-top:28px">Matchup Debriefs</h2>
     ${debriefs}`;
-}
-
-function tradesDebrief(mp) {
-  const weekTrades = S.trades?.weeks?.[String(mp)] || [];
-  if (!weekTrades.length) {
-    return `<div class="card" style="margin-top:10px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center">
-      <div>
-        <b>No trades completed in Week ${mp}</b>
-      </div>
-      <button class="pill pill-btn" onclick="setSub('matchups','trades');go('matchups')">Trade Machine →</button>
-    </div>`;
-  }
-
-  const gradeClass = (g) => {
-    if (!g) return "grade-c";
-    const letter = g.charAt(0).toLowerCase();
-    return `grade-${letter}`;
-  };
-
-  return weekTrades.map((t) => {
-    const v = t.verdict || {};
-    const cls = v.classification || {};
-    const ga = t.grade_a || {};
-    const gb = t.grade_b || {};
-    const pA = t.players_a.map((p) => p.name).join(", ");
-    const pB = t.players_b.map((p) => p.name).join(", ");
-    const pAIds = JSON.stringify(t.players_a.map((p) => p.id));
-    const pBIds = JSON.stringify(t.players_b.map((p) => p.id));
-    const outcome = v.outcome || "fair_trade";
-    const outcomeLabel = v.outcome_label || "Fair Trade";
-
-    const tagsHtml = (cls.tags || []).map((tag) => `<span class="pill">${esc(tag)}</span>`).join(" ");
-
-    return `<div class="trade-receipt">
-      <div class="receipt-top">
-        <div class="receipt-meta">
-          <span class="outcome-pill ${outcome}">${esc(outcomeLabel)}</span>
-          <span class="pill">${esc(cls.name || "Trade Receipt")}</span>
-          ${tagsHtml}
-        </div>
-        <button class="pill pill-btn" onclick='loadTradeInMachine(${t.team_a.id}, ${t.team_b.id}, ${pAIds}, ${pBIds})'>Load in Trade Machine →</button>
-      </div>
-
-      ${cls.roast ? `
-        <div class="receipt-quote-box">
-          <div class="receipt-roast">${esc(cls.roast)}</div>
-        </div>` : ""}
-
-      <div class="receipt-sides">
-        <div class="receipt-mgr-card">
-          <div class="receipt-mgr-head">
-            <div class="receipt-mgr-info">
-              <span class="receipt-mgr-name">${esc(t.team_a.name)}</span>
-              <span class="receipt-mgr-owner">${esc(t.team_a.owner || "")}</span>
-            </div>
-            <span class="grade-badge ${gradeClass(ga.grade)}">${ga.grade || "C"}</span>
-          </div>
-          <div class="receipt-players-box">
-            <b>Acquired:</b> ${esc(pA)}
-          </div>
-          <div style="font-size:12px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;margin-top:2px">
-            <span>Weekly Net: <b>${ga.score !== undefined ? (ga.score > 0 ? `+${ga.score.toFixed(2)}` : ga.score.toFixed(2)) : "0.00"} cats/wk</b></span>
-            <span>Confidence: <b>${ga.confidence || "High"}</b></span>
-          </div>
-          ${ga.fit_benefit ? `<div style="font-size:11.5px;color:var(--color-ink-2);margin-top:2px"><b>Fit:</b> ${esc(ga.fit_benefit)}</div>` : ""}
-          ${ga.cost_risk ? `<div style="font-size:11.5px;color:var(--muted)"><b>Risk:</b> ${esc(ga.cost_risk)}</div>` : ""}
-        </div>
-
-        <div class="receipt-mgr-card">
-          <div class="receipt-mgr-head">
-            <div class="receipt-mgr-info">
-              <span class="receipt-mgr-name">${esc(t.team_b.name)}</span>
-              <span class="receipt-mgr-owner">${esc(t.team_b.owner || "")}</span>
-            </div>
-            <span class="grade-badge ${gradeClass(gb.grade)}">${gb.grade || "C"}</span>
-          </div>
-          <div class="receipt-players-box">
-            <b>Acquired:</b> ${esc(pB)}
-          </div>
-          <div style="font-size:12px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;margin-top:2px">
-            <span>Weekly Net: <b>${gb.score !== undefined ? (gb.score > 0 ? `+${gb.score.toFixed(2)}` : gb.score.toFixed(2)) : "0.00"} cats/wk</b></span>
-            <span>Confidence: <b>${gb.confidence || "High"}</b></span>
-          </div>
-          ${gb.fit_benefit ? `<div style="font-size:11.5px;color:var(--color-ink-2);margin-top:2px"><b>Fit:</b> ${esc(gb.fit_benefit)}</div>` : ""}
-          ${gb.cost_risk ? `<div style="font-size:11.5px;color:var(--muted)"><b>Risk:</b> ${esc(gb.cost_risk)}</div>` : ""}
-        </div>
-      </div>
-    </div>`;
-  }).join("");
 }
 
 function matchupsTab() {
@@ -508,10 +411,9 @@ function swapsBlock(m, h, a, wk) {
   const weekList = S.swaps?.weeks?.[String(currentWeek)] || S.swaps?.matchups || [];
   const sw = weekList.find((x) => x.home === m.home);
   if (!sw) return "";
-  const rec = (r) => `${r[0]}-${r[1]}${r[2] ? `-${r[2]}` : ""}`;
   const line = (list, t) => (list || []).map((x) => {
     const flipped = x.to[0] > x.to[1] && x.from[0] <= x.from[1];
-    return `<div class="rl"><b>${esc(t.name)}</b>: start <b>${esc(x.in)}</b> over ${esc(x.out)} this week and it's ${rec(x.to)} instead of ${rec(x.from)}.${flipped ? ' <span class="flip">Would have flipped the matchup</span>' : ""}</div>`;
+    return `<div class="rl"><b>${esc(t.name)}</b>: start <b>${esc(x.in)}</b> over ${esc(x.out)} this week and it's ${fmtRec(x.to)} instead of ${fmtRec(x.from)}.${flipped ? ' <span class="flip">Would have flipped the matchup</span>' : ""}</div>`;
   }).join("");
   const body = line(sw.home_swaps, h) + line(sw.away_swaps, a);
   return body ? `<div class="cheerios swaps"><h4>Bench Regret</h4>${body}</div>` : "";
@@ -524,13 +426,12 @@ function cheeriosBlock(m, h, a, wk) {
   const weekMatches = S.cheerios?.seasons?.[currSeason]?.weeks?.[String(currentWeek)] || S.cheerios?.seasons?.[currSeason]?.live || [];
   const entry = weekMatches.find((x) => x.home === m.home);
   if (!entry) return "";
-  const rec = (r) => `${r[0]}-${r[1]}${r[2] ? `-${r[2]}` : ""}`;
   const line = (side, t) => {
     if (!side || !side.games) return "";
     const names = side.missed.map((p) => `${esc(p.name)}${p.games > 1 ? ` (${p.games})` : ""}`).join(", ");
     const gain = side.cats_lost ? `, +${side.cats_lost} categor${side.cats_lost === 1 ? "y" : "ies"}` : "";
     return `<div class="rl"><b>${esc(t.name)}</b> missed ${side.games} starter game${side.games === 1 ? "" : "s"}: ${names}.
-      Healthy: <b>${rec(side.healthy)}</b>${gain}${side.flips ? ' <span class="flip">Would have flipped the matchup</span>' : ""}</div>`;
+      Healthy: <b>${fmtRec(side.healthy)}</b>${gain}${side.flips ? ' <span class="flip">Would have flipped the matchup</span>' : ""}</div>`;
   };
   const body = line(entry.home_side, h) + line(entry.away_side, a);
   return `<div class="cheerios"><h4>Red Cheerios, Absences</h4>${body || '<div class="sub">Every starter who was supposed to play has played.</div>'}</div>`;

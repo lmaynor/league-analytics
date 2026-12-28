@@ -1,7 +1,5 @@
-/* Season Projections & Prediction Markets */
+/* Season Projections */
 const ordinal = (n) => `${n}${["th", "st", "nd", "rd"][(n % 100 >> 3) ^ 1 && n % 10 < 4 ? n % 10 : 0]}`;
-const pctTxt = (p) => (p == null ? "–" : p >= 0.995 ? "100%" : p < 0.005 ? (p > 0 ? "<1%" : "0%") : p < 0.1 ? `${(p * 100).toFixed(1)}%` : `${Math.round(p * 100)}%`);
-const recTxt = (r) => `${r[0]}-${r[1]}${r[2] ? `-${r[2]}` : ""}`;
 const lbl = (l) => (l === 0 ? "Start" : l === "live" || (typeof l === "string" && l[0] === "d") ? "Live" : `Wk ${l}`);
 
 function spark(trail, isOrdinal = false) {
@@ -33,11 +31,11 @@ const MARKETS = {
     key: "title",
     label: "Title Odds",
     title: "Championship Odds",
-    desc: "Market-implied probability of finishing 1st (regular season champion / #1 seed).",
+    desc: "Chance of finishing 1st in the regular season.",
     series: (t) => t.trail_title || (t.finish ? [t.finish[0]] : [t.p_title || 0]),
     current: (t) => t.p_title ?? (t.finish ? t.finish[0] : 0),
     sort: (a, b) => (b.p_title ?? 0) - (a.p_title ?? 0) || b.proj_wins - a.proj_wins,
-    format: pctTxt,
+    format: (v) => pct(v, true),
     isOrdinal: false,
   },
   playoffs: {
@@ -48,18 +46,18 @@ const MARKETS = {
     series: (t) => t.trail_playoffs || (t.finish ? [t.finish.slice(0, 4).reduce((a, b) => a + b, 0)] : [t.p_playoffs || 0]),
     current: (t) => t.p_playoffs ?? (t.finish ? t.finish.slice(0, 4).reduce((a, b) => a + b, 0) : 0),
     sort: (a, b) => (b.p_playoffs ?? 0) - (a.p_playoffs ?? 0) || b.proj_wins - a.proj_wins,
-    format: pctTxt,
+    format: (v) => pct(v, true),
     isOrdinal: false,
   },
   last: {
     key: "last",
     label: "Chance of Last",
     title: "Odds of Finishing Last",
-    desc: "Simulated likelihood of landing in 10th place (Sacko / Last Place punishment spot).",
+    desc: "Chance of finishing 10th.",
     series: (t) => t.trail_last || t.trail || [t.p_last || 0],
     current: (t) => t.p_last ?? 0,
     sort: (a, b) => (b.p_last ?? 0) - (a.p_last ?? 0) || a.proj_wins - b.proj_wins,
-    format: pctTxt,
+    format: (v) => pct(v, true),
     isOrdinal: false,
   },
   finish: {
@@ -153,7 +151,7 @@ function drawMarket(d) {
       g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="mk-grid"/><text x="${L - 6}" y="${y(v) + 4}" class="mk-ax" text-anchor="end">${Math.round(v * 100)}%</text>`;
     }
     if (mode === "playoffs" && max >= 0.5) {
-      g += `<line x1="${L}" x2="${W - R}" y1="${y(0.5)}" y2="${y(0.5)}" class="mk-cutoff"/><text x="${W - R}" y="${y(0.5) - 4}" class="mk-cutoff-text" text-anchor="end">50% Bubble Cutoff</text>`;
+      g += `<line x1="${L}" x2="${W - R}" y1="${y(0.5)}" y2="${y(0.5)}" class="mk-cutoff"/><text x="${W - R}" y="${y(0.5) - 4}" class="mk-cutoff-text" text-anchor="end">50%</text>`;
     }
   } else {
     for (let k = 1; k <= T; k++) {
@@ -232,12 +230,10 @@ function updateRaceTable(d) {
     <tbody>
       ${teams.map((t) => {
         const s = mkt.series(t);
-        const cellBar = (p, isActive) => isActive
-          ? `<div class="rbar"><i style="width:${Math.max(p * 100, p > 0 ? 2 : 0)}%"></i><span>${pctTxt(p)}</span></div>`
-          : pctTxt(p);
+        const cellBar = (p, isActive) => `<div class="rbar${isActive ? "" : " rbar-idle"}"><i style="width:${isActive ? Math.max(p * 100, p > 0 ? 2 : 0) : 0}%"></i><span>${pct(p, true)}</span></div>`;
         return `<tr>
-          <td class="l"><b>${esc(t.name)}</b><span class="sub">${esc(t.owner)}<span class="show-sm"> · ${recTxt(t.record)}</span></span>${t.out_names?.length ? `<span class="sub">Out: ${esc(t.out_names.slice(0, 3).join(", "))}${t.out_names.length > 3 ? ` +${t.out_names.length - 3}` : ""}</span>` : ""}</td>
-          <td class="hide-sm" data-v="${t.record[0]}">${recTxt(t.record)}</td>
+          <td class="l"><b>${esc(t.name)}</b><span class="sub">${esc(t.owner)}<span class="show-sm"> · ${fmtRec(t.record)}</span></span>${t.out_names?.length ? `<span class="sub">Out: ${esc(t.out_names.slice(0, 3).join(", "))}${t.out_names.length > 3 ? ` +${t.out_names.length - 3}` : ""}</span>` : ""}</td>
+          <td class="hide-sm" data-v="${t.record[0]}">${fmtRec(t.record)}</td>
           <td class="hide-sm" data-v="${t.proj_wins}">${t.proj_wins.toFixed(1)}</td>
           <td data-v="${t.p_title ?? 0}" class="${mode === "title" ? "mk-col-active" : ""}">${cellBar(t.p_title ?? 0, mode === "title")}</td>
           <td data-v="${t.p_playoffs ?? 0}" class="${mode === "playoffs" ? "mk-col-active" : ""}">${cellBar(t.p_playoffs ?? 0, mode === "playoffs")}</td>
@@ -271,38 +267,9 @@ function race() {
   }
   if (!S.raceMode) S.raceMode = "title";
 
-  // Identify market leaders and the 50% playoff bubble cutoff team
-  const titleFav = [...d.teams].sort((a, b) => (b.p_title ?? 0) - (a.p_title ?? 0))[0] || d.teams[0];
-  const lastFav = [...d.teams].sort((a, b) => (b.p_last ?? 0) - (a.p_last ?? 0))[0] || d.teams[0];
-  const topSeedFav = [...d.teams].sort((a, b) => b.proj_wins - a.proj_wins)[0] || d.teams[0];
-  const bubbleTeam = [...d.teams].sort((a, b) => Math.abs((a.p_playoffs ?? 0) - 0.5) - Math.abs((b.p_playoffs ?? 0) - 0.5))[0] || d.teams[0];
-
   panel().innerHTML = `
     <h1>${d.season} Season Projections</h1>
-    <div class="sub">${d.complete ? "Final season outcome. Line trails track each team's probability progression week by week." : `Regular season simulated 10,000 times based on category strengths and remaining schedule. ${d.live ? "Current week reflects live matchup win probabilities." : ""}`}</div>
-
-    <div class="mk-summary-grid">
-      <div class="mk-stat-card">
-        <div class="mk-stat-label">Title Favorite</div>
-        <div class="mk-stat-val"><span>${esc(titleFav.owner)}</span> <b>${pctTxt(titleFav.p_title)}</b></div>
-        <div class="mk-stat-sub">${esc(titleFav.name)}</div>
-      </div>
-      <div class="mk-stat-card">
-        <div class="mk-stat-label">Playoff Bubble</div>
-        <div class="mk-stat-val"><span>${esc(bubbleTeam.owner)}</span> <b>${pctTxt(bubbleTeam.p_playoffs)}</b></div>
-        <div class="mk-stat-sub">Rank #${bubbleTeam.rank_med} · 4-team cutoff</div>
-      </div>
-      <div class="mk-stat-card">
-        <div class="mk-stat-label">Last Place Risk</div>
-        <div class="mk-stat-val"><span>${esc(lastFav.owner)}</span> <b>${pctTxt(lastFav.p_last)}</b></div>
-        <div class="mk-stat-sub">${esc(lastFav.name)}</div>
-      </div>
-      <div class="mk-stat-card">
-        <div class="mk-stat-label">Projected Top Seed</div>
-        <div class="mk-stat-val"><span>${esc(topSeedFav.owner)}</span> <b>${topSeedFav.proj_wins.toFixed(1)} W</b></div>
-        <div class="mk-stat-sub">${recTxt(topSeedFav.record)} actual record</div>
-      </div>
-    </div>
+    <div class="sub">${d.complete ? "Final season outcome. Line trails track each team's probability progression week by week." : `10,000 simulations from current strengths and remaining schedule. ${d.live ? "Current week reflects live matchup win probabilities." : ""}`}</div>
 
     <div class="card market" id="market" style="margin-top:14px"></div>
 
