@@ -296,14 +296,12 @@ button, .cat, .sw, .tile { touch-action: manipulation; }
 @media (max-width: 599px) {
   .tiles { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: var(--space-2);
     margin: var(--space-3) calc(-1 * var(--space-3)) var(--space-1); padding: var(--space-2) var(--space-3); background: var(--color-paper); }
-  .tile { display: flex; min-width: 0; flex-direction: column; align-items: stretch; gap: var(--space-micro); padding: var(--space-2);
+  .tile { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: var(--space-micro); padding: var(--space-2) var(--space-micro);
     border: 1px solid var(--color-rule); border-radius: 12px; background: var(--color-paper); color: var(--text); font: inherit; cursor: pointer;
     transition: transform var(--dur-micro) ease-out, background var(--dur-micro) ease-out, border-color var(--dur-micro) ease-out; }
-  .tile .trow { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-1); min-width: 0; }
-  .tile .tn { font: 500 11px var(--font-display); color: var(--color-ink-2); letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tile .trow.lead .tn { color: var(--color-accent); font-weight: 600; }
-  .tile .tv { font: 600 15px var(--font-display); letter-spacing: -0.02em; min-width: 1.2em; text-align: right; }
-  .tile .ttie { font: 400 11px var(--font-body); color: var(--muted); text-align: center; }
+  .tile .tt { font: 500 11px var(--font-display); color: var(--muted); letter-spacing: .04em; }
+  .tile .tt.lead { color: var(--color-accent); }
+  .tile b { font: 600 15px var(--font-display); letter-spacing: -0.02em; }
   .tile.on { background: var(--color-accent-wash); border-color: var(--color-accent); }
   .tile:active { transform: scale(.95); }
 
@@ -333,6 +331,7 @@ td.l b { display: block; }
 @media (max-width: 599px) {
   /* each card spans the full width of the phone (minus the page margin); the tile strip shows what's next */
   .deck > .card { flex: 0 0 100%; }
+  .tile .tt { font: 500 11px var(--font-display); letter-spacing: 0; text-transform: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* ---------------------------------------------------------------- dark theme */
