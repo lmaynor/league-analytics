@@ -83,7 +83,7 @@ function drawMarket(d) {
   const n = d.trail_labels.length, focus = S.raceFocus, T = d.teams.length;
 
   const modeButtons = Object.values(MARKETS).map((m) =>
-    `<button class="${m.key === mode ? "on" : ""}" data-mode="${m.key}">${esc(m.label)}</button>`
+    `<button class="${m.key === mode ? "on" : ""}" role="tab" aria-selected="${m.key === mode}" data-mode="${m.key}">${esc(m.label)}</button>`
   ).join("");
 
   const legendTeams = [...d.teams].sort(mkt.sort);
@@ -280,9 +280,9 @@ function race() {
     <h1>${d.season} Season Projections</h1>
     <div class="sub">${d.complete ? "Final season outcome. Line trails track each team's probability progression week by week." : `10,000 simulations of the rest of the season, playoffs and the Loser's Bracket included. ${d.live ? "Current week reflects live matchup win probabilities." : ""}`}</div>
 
-    <div class="card market" id="market" style="margin-top:14px"></div>
+    <div class="card market mt-4" id="market"></div>
 
-    <div class="card tbl-wrap" id="race-table-wrap" style="margin-top:14px"></div>
+    <div class="card tbl-wrap mt-4" id="race-table-wrap"></div>
   `;
 
   S.raceFocus = null;
