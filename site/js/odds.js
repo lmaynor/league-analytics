@@ -1,5 +1,10 @@
 /* Odds: per-category win probabilities, the biggest-swings strip and tonight's players.
    Shared by the Scoreboard's Full view. */
+
+/* Who leads a live matchup right now: "h", "a", or "" when tied or not started.
+   Drives the blue leader cue on the team names (cards and tiles alike). */
+const leadOf = (hw, aw, t) => (hw + aw + (t || 0) > 0 ? (hw > aw ? "h" : aw > hw ? "a" : "") : "");
+
 function oddsHeader(L) {
   const asof = new Date(L.asof_ms).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
   const top = L.sweat.slice(0, 8);
@@ -55,7 +60,7 @@ function oddsCard(m) {
   const maxSweat = Math.max(...m.cats.map((c) => c.sweat));
   return `<div class="card mu" id="mu${m.i}">
     <div class="mu-head">
-      <div class="teams">
+      <div class="teams" data-lead="${leadOf(m.now.hw, m.now.aw, m.now.t)}">
         <div class="tm h">${esc(m.home_name)}<small>${esc(m.home_owner)}</small></div>
         <div class="score">${m.now.hw}–${m.now.aw}${m.now.t ? `–${m.now.t}` : ""}<small>now</small></div>
         <div class="tm a">${esc(m.away_name)}<small>${esc(m.away_owner)}</small></div>
