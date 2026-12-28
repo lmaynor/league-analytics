@@ -76,6 +76,11 @@ h2 { font-size: 20px; margin: var(--space-6) 0 var(--space-2); }
 .tm { font-weight: 600; line-height: 1.15; letter-spacing: -0.01em; }
 .tm.h { color: var(--color-accent-deep); } .tm.a { color: var(--color-ink-2); text-align: right; }
 .tm small { display: block; font: 400 12px var(--font-body); color: var(--muted); letter-spacing: 0; }
+/* Live leader cue: on a live card both names go neutral and only the team ahead turns accent blue.
+   Cards without data-lead (finished weeks) keep the standing home/away colors above. */
+.teams[data-lead] .tm.h { color: var(--color-ink-2); }
+.teams[data-lead="h"] .tm.h { color: var(--color-accent); }
+.teams[data-lead="a"] .tm.a { color: var(--color-accent); }
 .score { font-size: 28px; font-weight: 600; letter-spacing: var(--tracking-display); text-align: center; line-height: 1; }
 .score small { display: block; font: 500 11px var(--font-display); color: var(--muted); margin-top: var(--space-micro); letter-spacing: 0; }
 .wp { display: flex; height: 24px; border-radius: 4px; overflow: hidden; margin-top: var(--space-3); font: 500 12px var(--font-display); color: var(--color-graphite-ink); border: 1px solid var(--color-rule-2); }
@@ -291,11 +296,14 @@ button, .cat, .sw, .tile { touch-action: manipulation; }
 @media (max-width: 599px) {
   .tiles { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: var(--space-2);
     margin: var(--space-3) calc(-1 * var(--space-3)) var(--space-1); padding: var(--space-2) var(--space-3); background: var(--color-paper); }
-  .tile { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: var(--space-micro); padding: var(--space-2) var(--space-micro);
+  .tile { display: flex; min-width: 0; flex-direction: column; align-items: stretch; gap: var(--space-micro); padding: var(--space-2);
     border: 1px solid var(--color-rule); border-radius: 12px; background: var(--color-paper); color: var(--text); font: inherit; cursor: pointer;
     transition: transform var(--dur-micro) ease-out, background var(--dur-micro) ease-out, border-color var(--dur-micro) ease-out; }
-  .tile .tt { font: 500 11px var(--font-display); color: var(--muted); letter-spacing: .04em; }
-  .tile b { font: 600 15px var(--font-display); letter-spacing: -0.02em; }
+  .tile .trow { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-1); min-width: 0; }
+  .tile .tn { font: 500 11px var(--font-display); color: var(--color-ink-2); letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile .trow.lead .tn { color: var(--color-accent); font-weight: 600; }
+  .tile .tv { font: 600 15px var(--font-display); letter-spacing: -0.02em; min-width: 1.2em; text-align: right; }
+  .tile .ttie { font: 400 11px var(--font-body); color: var(--muted); text-align: center; }
   .tile.on { background: var(--color-accent-wash); border-color: var(--color-accent); }
   .tile:active { transform: scale(.95); }
 
@@ -325,7 +333,6 @@ td.l b { display: block; }
 @media (max-width: 599px) {
   /* each card spans the full width of the phone (minus the page margin); the tile strip shows what's next */
   .deck > .card { flex: 0 0 100%; }
-  .tile .tt { font: 500 11px var(--font-display); letter-spacing: 0; text-transform: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* ---------------------------------------------------------------- dark theme */

@@ -40,11 +40,13 @@ async function init() {
     h1 = qParts[0];
     S.initQuery = new URLSearchParams(qParts[1]);
   }
+  const sweatLink = h0 === "sweat";  // #sweat originally opened the Sweat Board itself (detail=full); the Oct 26 nav restructure kept the landing but dropped the mode
   if (alias[h0]) {
     const [tgtTab, tgtSub] = alias[h0];
     h0 = tgtTab;
     if (!h1) h1 = tgtSub;
   }
+  if (sweatLink) store.set("detail", "full");
   if (h0 === "matchups" && ["auto", "compact", "full"].includes(h1)) {
     store.set("detail", h1);
     h1 = "scoreboard";
