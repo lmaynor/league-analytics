@@ -9,7 +9,19 @@ const store = {
 const S = { meta: null, live: null, history: null, seasons: {}, tab: "matchups", sub: {}, season: null, sort: "sweat", week: null, open: new Set() };
 const PCT = new Set([19, 20]);
 const fmt = (v, id) => (v == null ? "–" : PCT.has(id) ? v.toFixed(3).replace(/^0/, "") : Math.round(v).toString());
-const pct = (p) => `${Math.round(p * 100)}%`;
+const pct = (p, fine = false) => {
+  if (p == null) return "–";
+  if (fine) {
+    if (p >= 0.995) return "100%";
+    if (p < 0.005) return p > 0 ? "<1%" : "0%";
+    if (p < 0.1) return `${(p * 100).toFixed(1)}%`;
+  }
+  return `${Math.round(p * 100)}%`;
+};
+const fmtRec = (r) => `${r[0]}-${r[1]}${r[2] ? `-${r[2]}` : ""}`;
+const gradeClass = (grade) => (grade ? `grade-${grade.charAt(0).toLowerCase()}` : "grade-c");
+const weekDone = (w) => !!w && w.matchups.length > 0 && w.matchups.every((m) => (m.hw + m.aw + (m.t || 0)) >= 9);
+const weekName = (w, d, L) => `Week ${w.mp}${w.matchups[0]?.tier?.startsWith("WINNERS") ? " (Playoffs)" : ""}${w.mp === d.current_mp ? (L?.active && L.mp === w.mp ? " (Live)" : weekDone(w) ? " (Final)" : "") : ""}`;
 const j = (u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 
 const TABS = {};
@@ -105,32 +117,35 @@ async function ensureTab(tab) {
     if (subTab("matchups", "scoreboard") === "trades") await Promise.all([loadLazy("trades"), loadLazy("rosters")]);
   } else if (tab === "teams") {
     const sub = subTab("teams", "categories");
-    if (sub === "cheerios") await loadCheerios(S.regYear || S.season || S.meta.current);
+    if (sub === "cheerios") await loadCheerios(S.season || S.meta.current);
     else await loadSeason();
   } else if (tab === "history") {
     await Promise.all([loadLazy("history"), loadLazy("records"), loadLazy("supers")]);
   }
 }
 
-function go(tab) {
+function go(tab, opts = {}) {
   S.tab = tab;
   const sub = S.sub[tab] || store.get("sub-" + tab);
   location.hash = sub ? tab + "/" + sub : tab;
   document.querySelectorAll("#tabs button, #tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
-  window.scrollTo(0, 0);
+  if (!opts.keepScroll) window.scrollTo(0, 0);
   $("#season-select").parentElement.style.display = NO_SEASON.includes(tab) ? "none" : "";
-  ensureTab(tab).then(() => { if (S.tab === tab) render(); });
+  return ensureTab(tab).then(() => { if (S.tab === tab) render(); });
 }
-function render() { (TABS[S.tab] || TABS.matchups || TABS.scoreboard)(); markSortable($("#view"), ["Finish by Season", "#"]); }
+function render() { (TABS[S.tab] || TABS.matchups || TABS.scoreboard)(); markSortable($("#view"), ["Finish by Season"]); }
 
 
 /* click a header on any table.sortable to sort by that column */
 $("#view").addEventListener("click", (e) => sortBy(e.target.closest("table.sortable th")));
 $("#view").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { const th = e.target.closest("table.sortable th"); if (th) { e.preventDefault(); sortBy(th); } } });
 function sortBy(th) {
-  if (!th) return;
+  if (!th || th.hasAttribute("data-nosort") || !th.classList.contains("sth")) return;
   const table = th.closest("table"), idx = [...th.parentElement.children].indexOf(th);
-  const body = [...table.querySelectorAll("tr")].filter((r) => r !== th.parentElement && !r.classList.contains("nosort"));
+  const tbody = table.tBodies[0];
+  const headerRow = th.parentElement;
+  const body = tbody ? [...tbody.rows].filter((r) => r !== headerRow && !r.classList.contains("nosort")) : [];
+  if (!body.length) return;
   const val = (r) => { const c = r.children[idx]; const raw = c.dataset.v ?? (c.querySelector("b")?.textContent || c.textContent).trim();
     const n = parseFloat(String(raw).replace("−", "-").replace(/[^0-9.+-]/g, "")); return /^[\s+−-]?\.?\d/.test(String(raw)) && !isNaN(n) ? n : String(raw).toLowerCase(); };
   const text = typeof val(body[0]) === "string";
@@ -140,6 +155,13 @@ function sortBy(th) {
   body.sort((a, b) => { const x = val(a), y = val(b); const r = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y)); return dir === "asc" ? r : -r; });
   const parent = body[0].parentElement; body.forEach((r) => parent.insertBefore(r, parent.querySelector("tr.nosort") || null));
 }
-function markSortable(root, skip = []) {
-  root.querySelectorAll("table.sortable").forEach((t) => t.querySelector("tr").querySelectorAll("th").forEach((th, i) => { if (!skip.includes(th.textContent.trim())) { th.tabIndex = 0; th.classList.add("sth"); th.title = "Sort"; } }));
+function markSortable(root, skip = ["Finish by Season"]) {
+  root.querySelectorAll("table.sortable").forEach((t) => {
+    const head = t.querySelector("tr");
+    if (!head) return;
+    head.querySelectorAll("th").forEach((th) => {
+      if (th.hasAttribute("data-nosort") || skip.includes(th.textContent.trim())) return;
+      th.tabIndex = 0; th.classList.add("sth"); th.title = "Sort";
+    });
+  });
 }

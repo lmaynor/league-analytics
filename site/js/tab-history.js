@@ -12,15 +12,15 @@ const history = historyTab;
 
 function histOwners(H, owners) {
   const seasons = [...new Set(owners.flatMap((o) => o.seasons.map((s) => s.season)))].sort();
-  const cell = (x) => !x ? `<td class="fin"></td>` : x.champion ? `<td class="fin champ" title="${x.season}: champion">1</td>`
-    : `<td class="fin ${(x.final_rank || x.seed) <= 3 ? "podium" : ""}" title="${x.season}: ${esc(x.team)}">${x.final_rank || x.seed}</td>`;
+  const cell = (x) => !x ? `<span class="fin"></span>` : x.champion ? `<span class="fin champ" title="${x.season}: champion">1</span>`
+    : `<span class="fin ${(x.final_rank || x.seed) <= 3 ? "podium" : ""}" title="${x.season}: ${esc(x.team)}">${x.final_rank || x.seed}</span>`;
   return `<div class="card tbl-wrap"><table class="sortable">
-    <tr><th class="l">Owner</th><th>Titles</th><th>Win %</th><th>Cat %</th><th class="l">Finish by Season</th></tr>
+    <tr><th class="l">Owner</th><th>Titles</th><th>Win %</th><th>Cat %</th><th class="l" data-nosort>Finish by Season</th></tr>
     ${owners.map((o) => { const g = o.w + o.l + o.t, c = o.cw + o.cl + o.ct;
       return `<tr><td class="l"><b>${esc(o.name)}</b><span class="sub">${o.seasons.length} season${o.seasons.length === 1 ? "" : "s"} · ${o.w}-${o.l}-${o.t}</span></td>
       <td>${o.titles || ""}</td><td>${((o.w + o.t / 2) / g * 100).toFixed(1)}</td><td>${((o.cw + o.ct / 2) / c * 100).toFixed(1)}</td>
-      <td class="l"><table class="strip"><tr>${seasons.map((s) => cell(o.seasons.find((y) => y.season === s))).join("")}</tr></table></td></tr>`; }).join("")}
-    <tr class="nosort"><td></td><td></td><td></td><td></td><td class="l"><table class="strip"><tr>${seasons.map((s) => `<td class="fin yr">${String(s).slice(2)}</td>`).join("")}</tr></table></td></tr>
+      <td class="l"><div class="strip">${seasons.map((s) => cell(o.seasons.find((y) => y.season === s))).join("")}</div></td></tr>`; }).join("")}
+    <tr class="nosort"><td></td><td></td><td></td><td></td><td class="l"><div class="strip">${seasons.map((s) => `<span class="fin yr">${String(s).slice(2)}</span>`).join("")}</div></td></tr>
   </table></div><div class="sub" style="margin-top:6px">Finish strip: final place each season. Filled = champion, tinted = top three.</div>`;
 }
 
@@ -33,7 +33,7 @@ function histRecords(H) {
   const ties = Object.values(H.tied_cats).reduce((a, b) => a + b, 0);
   const group = (g, title, note) => recGroup(S.records?.records || [], g, title, note);
   return group("fame", "Hall of Fame", "Single-week records skip All-Star breaks and two-week finals.")
-    + group("shame", "Hall of Shame", "Everything the league would rather forget.")
+    + group("shame", "Hall of Shame", "")
     + group("fun", "Strange but True", "")
     + `<h2>Closest Category Finishes</h2>
     <div class="sub">Exact ties are excluded. They have happened ${ties} times, most often in ${Object.entries(H.tied_cats).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k} (${v})`).join(", ")}.</div>
@@ -46,7 +46,7 @@ function histRecords(H) {
 
 function histSupers() {
   const list = S.supers?.records || [];
-  if (!list.length) return `<div class="empty"><p>No superlatives yet. They need daily rosters, which the nightly refresh collects.</p></div>`;
+  if (!list.length) return `<div class="empty"><p>No superlatives yet.</p></div>`;
   const years = [...new Set(list.map((r) => r.season))].sort();
   return `<div class="sub">All-time bests from ${years[0]} to ${years[years.length - 1]}. Each award goes to the single best season or game on record, with the year it happened. Totals count games spent in a starting slot.</div>`
     + recGroup(list, "yearbook", "Yearbook", "") + recGroup(list, "kings", "Category Kings", "")
@@ -58,7 +58,7 @@ function histH2H(H, owners) {
   const rows = owners.filter((o) => o.owner !== me).map((o) => { const r = H.h2h[me]?.[o.owner]; return r ? { o, w: r[0], l: r[1], t: r[2] } : null; }).filter(Boolean)
     .sort((a, b) => (b.w - b.l) - (a.w - a.l));
   const mx = Math.max(...rows.map((r) => r.w + r.l + r.t), 1);
-  return `<div class="toolbar"><span class="sub">Record for</span><select onchange="S.h2hOwner=this.value;history()">${owners.map((o) => `<option value="${o.owner}" ${o.owner === me ? "selected" : ""}>${esc(o.name)}</option>`).join("")}</select></div>
+  return `<div class="toolbar"><label class="sub" for="h2h-owner">Record for</label><select id="h2h-owner" onchange="S.h2hOwner=this.value;history()">${owners.map((o) => `<option value="${o.owner}" ${o.owner === me ? "selected" : ""}>${esc(o.name)}</option>`).join("")}</select></div>
     <div class="card">${rows.map((r) => { const n = r.w + r.l + r.t; return `<div class="h2h"><span class="nm">${esc(r.o.name)}</span>
       <span class="bar" style="width:${n / mx * 100}%"><i class="w" style="flex:${r.w}"></i><i class="t" style="flex:${r.t}"></i><i class="l" style="flex:${r.l}"></i></span>
       <span class="rec ${r.w > r.l ? "pos" : r.w < r.l ? "neg" : ""}">${r.w}-${r.l}${r.t ? `-${r.t}` : ""}</span></div>`; }).join("")}</div>

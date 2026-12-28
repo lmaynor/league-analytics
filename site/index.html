@@ -20,11 +20,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="League">
 <link rel="manifest" href="manifest.webmanifest">
-<title>League Analytics</title>
+<title>League</title>
 <link rel="icon" type="image/png" href="img/favicon.png?v=1beb9e0e">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=8db3aa47">
 <script>window.__bootP = fetch("data/boot.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);</script>
-<link rel="stylesheet" href="style.css?v=3bca5d58">
+<link rel="stylesheet" href="style.css?v=a3541aa3">
 </head>
 <body>
 <header class="top">
@@ -54,16 +54,16 @@
     <summary>How This Works</summary>
     <ul>
       <li><b>Win chance.</b> Each live matchup is played out 10,000 times from the current totals, rosters and remaining NBA games. The percentage is how often each side wins. Odds stay hidden until every starter on both teams has locked (each player locks at his first game of the week), so they can't shape a lineup.</li>
-      <li><b>Injuries.</b> The odds use the official NBA injury report, which lists each player's status for each game. A player listed Out is dropped from that game. These chances were measured on two seasons of past reports (for example Questionable players played 64% of the time, Probable 83%). After the report's last day, a starter still listed Out for an injury gets a small chance of returning (13% for his next game, about 30% three games out). Teams that have not filed yet and players the report does not list fall back to ESPN's flag.</li>
+      <li><b>Injuries.</b> The odds use the official NBA injury report, which lists each player's status for each game. A player listed Out is dropped from that game. These chances were measured on two seasons of past reports (for example Questionable players played 64% of the time, Probable 83%). After the report's last day, a starter still listed Out for an injury gets a small chance of returning (13% for his next game, about 30% three games out). Missing entries use ESPN's injury tag.</li>
       <li><b>Swing and Sweat.</b> Swing is how much one category moves a matchup's win chance. Sweat flags the categories that are still close and matter most.</li>
       <li><b>xWin.</b> Every week, your category totals are compared with all nine other teams. xWin is how many matchups those totals would win, added up over the season.</li>
       <li><b>Luck.</b> Actual wins minus xWin. Plus means the schedule helped you, minus means it hurt.</li>
       <li><b>Cat % and Power.</b> Cat % is the share of categories won, with ties counting half. Power blends it: 60% season, 40% last four weeks.</li>
-      <li><b>Projections &amp; Prediction Markets.</b> A team missing core players who are listed Out for an injury is rated lower than its results so far, and the effect fades over the next few weeks as players return.</li>
+      <li><b>Projections.</b> A team missing core players who are listed Out for an injury is rated lower than its results so far, and the effect fades over the next few weeks as players return.</li>
       <li><b>Bench Regret.</b> Swaps of a benched player for a starter he could have replaced, using their real stats for the week, that would have improved this week's result.</li>
       <li><b>Red Cheerios.</b> Re-scores each week as if every starter who sat out a game had played, so you can see the wins lost to injuries and rest.</li>
       <li><b>Records and Superlatives.</b> Single-week records skip All-Star breaks and two-week finals. Player awards are all-time bests, one per award, counting games spent in a starting slot.</li>
-      <li><b>Trade Machine.</b> Simulates 9-category trade packages, modeling net weekly stat deltas and league rank shifts across all categories.</li>
+      <li><b>Trade Machine.</b> Estimates how a trade shifts weekly category totals and league ranks.</li>
     </ul>
   </details>
 </footer>
@@ -73,6 +73,6 @@
   <button data-tab="teams"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Teams</span></button>
   <button data-tab="history"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>History</span></button>
 </nav>
-<script src="js/app.37583a8e.js"></script>
+<script src="js/app.6904f246.js"></script>
 </body>
 </html>
