@@ -16,13 +16,13 @@ function cheerios() {
   }
   panel().innerHTML = `<h1>Red Cheerios</h1>
     <div class="sub">Starters who sat out a game their NBA team played, hurt or resting. Healthy adds each missed game's usual production back and re-scores the week against the opponent's real totals. ${a.complete ? "" : "Includes the week in progress, so it can still change."}</div>
-    <div class="card tbl-wrap" style="margin-top:12px"><table class="sortable">
+    <div class="card tbl-wrap mt-3"><table class="sortable">
       <tr><th class="l">Team</th><th>Games Missed</th><th>Wins Lost</th><th>Wins Gifted</th><th>Record</th><th>Healthy</th><th class="l mm-head" data-nosort>Most Missed</th></tr>
       ${a.teams.map((t) => `<tr><td class="l"><b>${esc(t.team)}</b><span class="sub">${esc(t.owner)}</span>${t.most_missed.length ? `<div class="mm mm-phone">${t.most_missed.map((m) => `<span class="mchip" title="${esc(m.name)}">${esc(initialed(m.name))} <b>${m.games}</b></span>`).join("")}</div>` : ""}</td><td>${t.games_missed}</td>
         <td class="${t.wins_lost > 0 ? "pos" : ""}">${t.wins_lost}</td><td>${t.wins_gifted}</td><td data-v="${t.record[0]}">${fmtRec(t.record)}</td><td data-v="${t.healthy_record[0]}">${fmtRec(t.healthy_record)}</td>
         <td class="l mm-cell">${t.most_missed.length ? `<div class="mm">${t.most_missed.map((m) => `<span class="mchip" title="${esc(m.name)}">${esc(initialed(m.name))} <b>${m.games}</b></span>`).join("")}</div>` : '<span class="sub">None</span>'}</td></tr>`).join("")}
     </table></div>
-    <div class="sub" style="margin-top:6px">Wins gifted: wins that would have flipped if the opponent had been healthy. Ties count half.</div>
+    <div class="sub mt-2">Wins gifted: wins that would have flipped if the opponent had been healthy. Ties count half.</div>
     ${a.ouch.length ? `<h2>Biggest Hits</h2><div class="card tbl-wrap"><table class="sortable">
       <tr><th class="l">When</th><th class="l">Team</th><th class="l">Opponent</th><th>Actual</th><th>Healthy</th><th>Games Missed</th><th class="l">Biggest Absences</th></tr>
       ${a.ouch.map((o) => `<tr><td class="l">${o.season} wk ${o.mp}${o.playoff ? " (playoffs)" : ""}</td><td class="l"><b>${esc(o.team)}</b></td><td class="l">${esc(o.opp)}</td><td>${o.actual}</td><td>${o.healthy}</td><td>${o.games}</td><td class="l sub">${o.players.map(esc).join(", ")}</td></tr>`).join("")}

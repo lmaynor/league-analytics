@@ -65,7 +65,7 @@ const tradeNews = () => {
 };
 function subnav(tab, items) {
   const cur = subTab(tab, items[0][0]);
-  return `<div class="toolbar"><div class="seg">${items.map(([k, l]) => `<button class="${k === cur ? "on" : ""}${tab === "matchups" && k === "trades" && tradeNews() ? " has-news" : ""}" onclick="setSub('${tab}','${k}')">${l}</button>`).join("")}</div></div><div id="panel"></div>`;
+  return `<div class="toolbar"><div class="seg">${items.map(([k, l]) => `<button class="${k === cur ? "on" : ""}${tab === "matchups" && k === "trades" && tradeNews() ? " has-news" : ""}" aria-pressed="${k === cur}" onclick="setSub('${tab}','${k}')">${l}</button>`).join("")}</div></div><div id="panel"></div>`;
 }
 window.setSub = (tab, sub) => { S.sub[tab] = sub; store.set("sub-" + tab, sub); location.hash = tab + "/" + sub; render(); };
 
@@ -128,7 +128,7 @@ function go(tab, opts = {}) {
   S.tab = tab;
   const sub = S.sub[tab] || store.get("sub-" + tab);
   location.hash = sub ? tab + "/" + sub : tab;
-  document.querySelectorAll("#tabs button, #tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+  document.querySelectorAll("#tabs button, #tabbar button").forEach((b) => { b.classList.toggle("on", b.dataset.tab === tab); b.setAttribute("aria-pressed", b.dataset.tab === tab ? "true" : "false"); });
   if (!opts.keepScroll) window.scrollTo(0, 0);
   $("#season-select").parentElement.style.display = NO_SEASON.includes(tab) ? "none" : "";
   return ensureTab(tab).then(() => { if (S.tab === tab) render(); });

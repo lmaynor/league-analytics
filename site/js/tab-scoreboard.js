@@ -16,9 +16,9 @@ function odds_(lm, id) {
 }
 
 /* Phones: a strip of matchup tiles over a swipe-and-snap row of cards, like a native scoreboard. */
-const isPhone = () => window.matchMedia("(max-width: 700px)").matches;
+const isPhone = () => window.matchMedia("(max-width: 599px)").matches;
 function tiles(list) {
-  return `<div class="tiles" id="tiles" style="--n:${list.length}">${list.map((x, i) => `<button class="tile${i === 0 ? " on" : ""}" onclick="goCard(${i})" aria-label="${esc(x.h)} versus ${esc(x.a)}">
+  return `<div class="tiles" id="tiles" style="--n:${list.length}">${list.map((x, i) => `<button class="tile${i === 0 ? " on" : ""}" aria-pressed="${i === 0}" onclick="goCard(${i})" aria-label="${esc(x.h)} versus ${esc(x.a)}">
     <span class="tt">${esc(x.h)}</span><b>${x.hw}–${x.aw}${x.t ? `–${x.t}` : ""}</b><span class="tt">${esc(x.a)}</span></button>`).join("")}</div>`;
 }
 const deckStep = (deck) => deck.firstElementChild.offsetWidth + 12;  // card width plus the gap
@@ -50,7 +50,7 @@ function wireDeck() {
     if (i === S.cardIx) return;
     if (S.cardIx >= 0 && !S.quiet) haptic();  // a swipe landed on a new card
     S.cardIx = i;
-    tl.forEach((t, k) => t.classList.toggle("on", k === i));
+    tl.forEach((t, k) => { t.classList.toggle("on", k === i); t.setAttribute("aria-pressed", k === i ? "true" : "false"); });
   };
   const domIndex = () => Math.max(0, Math.min(n - 1 + 2 * shift, Math.round(deck.scrollLeft / step)));
   const realOf = (k) => (n < 2 ? 0 : k === 0 ? n - 1 : k === n + 1 ? 0 : k - 1);
@@ -71,22 +71,22 @@ function wireDeck() {
   const start = Math.min(Math.max(S.cardIx ?? 0, 0), n - 1);
   S.cardIx = -1; mark(start); fit(start); jump(start + shift);
 }
-matchMedia("(max-width: 700px)").addEventListener("change", () => { if (S.tab === "scoreboard") scoreboard(); });  // rebuild the deck (or drop its copies) when the width crosses the phone breakpoint
+matchMedia("(max-width: 599px)").addEventListener("change", () => { if (S.tab === "scoreboard") scoreboard(); });  // rebuild the deck (or drop its copies) when the width crosses the phone breakpoint
 
 function scoreCard(m, d, lm) {
   const rev = Object.fromEntries(d.cats.map((c) => [c.id, c.reverse]));
   const lead = (c) => { const h = m.hs[c], a = m.as[c]; if (h == null || a == null || h === a) return 0; return (rev[c] ? h < a : h > a) ? 1 : -1; };
   const h = d.teams[m.home], a = d.teams[m.away];
   const tag = m.tier !== "NONE" ? (m.tier.startsWith("WINNERS") ? "Playoffs" : "Consolation") : lm ? "Live" : "Final";
-  const lockNote = lm?.hidden ? `<div class="sub" style="margin-top:6px">Odds unlock when every starter has tipped off (${lm.lock.home[0] + lm.lock.away[0]} of ${lm.lock.home[1] + lm.lock.away[1]} locked).</div>` : "";
-  const odds = lm && !lm.hidden ? `<div class="wp"><div class="h" style="width:${lm.p_home_win * 100}%">${lm.p_home_win >= .12 ? pct(lm.p_home_win) : ""}</div>${lm.p_tie >= .03 ? `<div class="t" style="width:${lm.p_tie * 100}%"></div>` : ""}<div class="a" style="width:${lm.p_away_win * 100}%">${lm.p_away_win >= .12 ? pct(lm.p_away_win) : ""}</div></div>${lm.p_tie > 0.03 ? `<div class="sub" style="margin-top:4px">Tie ${pct(lm.p_tie)}</div>` : ""}` : "";
+  const lockNote = lm?.hidden ? `<div class="sub mt-2">Odds unlock when every starter has tipped off (${lm.lock.home[0] + lm.lock.away[0]} of ${lm.lock.home[1] + lm.lock.away[1]} locked).</div>` : "";
+  const odds = lm && !lm.hidden ? `<div class="wp"><div class="h" style="width:${lm.p_home_win * 100}%">${lm.p_home_win >= .12 ? pct(lm.p_home_win) : ""}</div>${lm.p_tie >= .03 ? `<div class="t" style="width:${lm.p_tie * 100}%"></div>` : ""}<div class="a" style="width:${lm.p_away_win * 100}%">${lm.p_away_win >= .12 ? pct(lm.p_away_win) : ""}</div></div>${lm.p_tie > 0.03 ? `<div class="sub mt-1">Tie ${pct(lm.p_tie)}</div>` : ""}` : "";
   return `<div class="card mu">
     <div class="mu-head"><div class="teams">
       <div class="tm h ${m.hw > m.aw ? "" : "dim"}">${esc(h.name)}<small>${esc(h.owner_name)}</small></div>
       <div class="score">${m.hw}–${m.aw}${m.t ? `–${m.t}` : ""}<small>${tag}</small></div>
       <div class="tm a ${m.aw > m.hw ? "" : "dim"}">${esc(a.name)}<small>${esc(a.owner_name)}</small></div></div>${odds}${lockNote}</div>
     <div class="cats">${d.cats.map((c) => { const l = lead(c.id);
-      return `<div class="cat sb" style="cursor:default"><div class="v h ${l > 0 ? "win" : l < 0 ? "lose" : ""}">${fmt(m.hs[c.id], c.id)}</div>
+      return `<div class="cat sb noclick"><div class="v h ${l > 0 ? "win" : l < 0 ? "lose" : ""}">${fmt(m.hs[c.id], c.id)}</div>
         <div class="mid"><div class="lab">${c.label}${odds_(lm, c.id)}</div></div><div class="v a ${l < 0 ? "win" : l > 0 ? "lose" : ""}">${fmt(m.as[c.id], c.id)}</div></div>`; }).join("")}</div>${cheeriosBlock(m, h, a)}${swapsBlock(m, h, a)}</div>`;
 }
 
@@ -99,7 +99,7 @@ function scoreboard() {
   const isLive = !!(L?.active && L.mp === S.week);
   const pref = store.get("detail", "auto");
   const full = isLive && detailMode(L) === "full" && L.matchups.some((m) => !m.hidden);  // nothing to show in Full until a matchup's odds unlock
-  const seg = isLive ? `<div class="seg">${[["auto", "Auto"], ["compact", "Compact"], ["full", "Full"]].map(([k, l]) => `<button class="${pref === k ? "on" : ""}" onclick="setDetail('${k}')">${l}</button>`).join("")}</div>` : "";
+  const seg = isLive ? `<div class="seg">${[["auto", "Auto"], ["compact", "Compact"], ["full", "Full"]].map(([k, l]) => `<button class="${pref === k ? "on" : ""}" aria-pressed="${pref === k}" onclick="setDetail('${k}')">${l}</button>`).join("")}</div>` : "";
   const picker = `<label class="wksel">Week <select onchange="S.week=+this.value;scoreboard()" aria-label="Choose a week">${[...d.weeks].reverse().map((w) => `<option value="${w.mp}"${w.mp === S.week ? " selected" : ""}>${weekName(w, d, L)}</option>`).join("")}</select></label>`;
   const toggle = `<div class="toolbar">${seg}${picker}</div>`;
   let body;
@@ -110,7 +110,7 @@ function scoreboard() {
   } else {
     const live = (m) => (isLive ? L.matchups.find((x) => x.home === m.home) : null);
     const list = w.matchups.map((m) => ({ h: d.teams[m.home].owner_name, a: d.teams[m.away].owner_name, hw: m.hw, aw: m.aw, t: m.t }));
-    body = `${tiles(list)}<div class="grid deck" id="deck" style="margin-top:12px">${w.matchups.map((m) => scoreCard(m, d, live(m))).join("")}</div>`;
+    body = `${tiles(list)}<div class="grid deck mt-3" id="deck">${w.matchups.map((m) => scoreCard(m, d, live(m))).join("")}</div>`;
   }
   const liveSub = isLive && !full && L.asof_ms ? `<div class="sub">Updated ${new Date(L.asof_ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div>` : "";
   panel().innerHTML = `${toggle}<h1>Week ${S.week} ${full ? "Sweat Board" : "Scoreboard"}</h1>
@@ -378,12 +378,12 @@ function weeklyRecap() {
     const h = d.teams[m.home], a = d.teams[m.away];
     const sw = swapsBlock(m, h, a, S.week);
     const ch = cheeriosBlock(m, h, a, S.week);
-    return `<div class="card" style="margin-top:12px">
-      <div style="display:flex;justify-content:space-between;align-items:baseline;padding-bottom:8px;border-bottom:1px solid var(--color-rule)">
-        <div><b>${esc(h.name)}</b> <span class="sub" style="display:inline">(${esc(h.owner_name)})</span> vs <b>${esc(a.name)}</b> <span class="sub" style="display:inline">(${esc(a.owner_name)})</span></div>
-        <div style="font-weight:600;font-family:var(--font-display);font-size:16px">${m.hw}–${m.aw}${m.t ? `–${m.t}` : ""}</div>
+    return `<div class="card mt-3">
+      <div class="debrief-head">
+        <div><b>${esc(h.name)}</b> <span class="sub inl">(${esc(h.owner_name)})</span> vs <b>${esc(a.name)}</b> <span class="sub inl">(${esc(a.owner_name)})</span></div>
+        <div class="debrief-score">${m.hw}–${m.aw}${m.t ? `–${m.t}` : ""}</div>
       </div>
-      ${sw || '<div class="sub" style="margin-top:8px">No bench regrets this week.</div>'}
+      ${sw || '<div class="sub mt-2">No bench regrets this week.</div>'}
       ${ch}
     </div>`;
   }).join("");
@@ -394,7 +394,7 @@ function weeklyRecap() {
     <div class="awards-grid">
       ${cards.join("")}
     </div>
-    <h2 style="margin-top:28px">Matchup Debriefs</h2>
+    <h2 class="mt-6">Matchup Debriefs</h2>
     ${debriefs}`;
 }
 

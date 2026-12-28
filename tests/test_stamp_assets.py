@@ -45,9 +45,12 @@ class TestStampAssets(unittest.TestCase):
         self.assertIsNotNone(first)
         self.assertTrue((self.site / "js" / first).exists())
 
-        # A JS-only change: no stylesheet or image is touched.
+        # A JS-only change: no stylesheet or image is touched. The probe is a
+        # real statement, not a comment: the bundle ships minified, so a
+        # comment-only edit produces byte-identical output and (correctly)
+        # the same content hash.
         main_js = self.site / "js" / "main.js"
-        main_js.write_text(main_js.read_text(encoding="utf-8") + "\n// probe\n", encoding="utf-8")
+        main_js.write_text(main_js.read_text(encoding="utf-8") + "\nwindow.__stampProbe = 1;\n", encoding="utf-8")
         build.stamp_assets(root=self.tmp)
 
         second = bundle_ref(self.site)

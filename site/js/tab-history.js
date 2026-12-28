@@ -21,7 +21,7 @@ function histOwners(H, owners) {
       <td>${o.titles || ""}</td><td>${((o.w + o.t / 2) / g * 100).toFixed(1)}</td><td>${((o.cw + o.ct / 2) / c * 100).toFixed(1)}</td>
       <td class="l"><div class="strip">${seasons.map((s) => cell(o.seasons.find((y) => y.season === s))).join("")}</div></td></tr>`; }).join("")}
     <tr class="nosort"><td></td><td></td><td></td><td></td><td class="l"><div class="strip">${seasons.map((s) => `<span class="fin yr">${String(s).slice(2)}</span>`).join("")}</div></td></tr>
-  </table></div><div class="sub" style="margin-top:6px">Finish strip: final place each season. Filled = champion, tinted = top three.</div>`;
+  </table></div><div class="sub mt-2">Finish strip: final place each season. Filled = champion, tinted = top three.</div>`;
 }
 
 const recCard = (r) => `<div class="card rec${r.new ? " new" : ""}">${r.new ? '<span class="newtag">New this season</span>' : ""}<div class="rt">${esc(r.title)}</div><div class="rv">${esc(r.value)}</div>
@@ -37,7 +37,7 @@ function histRecords(H) {
     + group("fun", "Strange but True", "")
     + `<h2>Closest Category Finishes</h2>
     <div class="sub">Exact ties are excluded. They have happened ${ties} times, most often in ${Object.entries(H.tied_cats).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k} (${v})`).join(", ")}.</div>
-    <div class="card tbl-wrap" style="margin-top:8px"><table class="sortable"><tr><th class="l">When</th><th class="l">Matchup</th><th>Cat</th><th>Final</th></tr>
+    <div class="card tbl-wrap mt-2"><table class="sortable"><tr><th class="l">When</th><th class="l">Matchup</th><th>Cat</th><th>Final</th></tr>
       ${H.closest_cats.slice(0, 8).map((c) => `<tr><td class="l">${c.season} wk ${c.mp}</td><td class="l">${esc(c.home)} vs ${esc(c.away)}</td><td>${c.cat}</td><td>${fmt(c.hv, c.cid)} – ${fmt(c.av, c.cid)}</td></tr>`).join("")}</table></div>
     <h2>9-0 Sweeps</h2>
     <div class="card tbl-wrap"><table><tr><th class="l">When</th><th class="l">Winner</th><th class="l">Victim</th></tr>
@@ -62,6 +62,6 @@ function histH2H(H, owners) {
     <div class="card">${rows.map((r) => { const n = r.w + r.l + r.t; return `<div class="h2h"><span class="nm">${esc(r.o.name)}</span>
       <span class="bar" style="width:${n / mx * 100}%"><i class="w" style="flex:${r.w}"></i><i class="t" style="flex:${r.t}"></i><i class="l" style="flex:${r.l}"></i></span>
       <span class="rec ${r.w > r.l ? "pos" : r.w < r.l ? "neg" : ""}">${r.w}-${r.l}${r.t ? `-${r.t}` : ""}</span></div>`; }).join("")}</div>
-    <div class="sub" style="margin-top:6px">All seasons, playoffs included. Cobalt = wins, grey = losses.</div>`;
+    <div class="sub mt-2">All seasons, playoffs included. Cobalt = wins, grey = losses.</div>`;
 }
 TABS.history = history;
