@@ -1,6 +1,6 @@
 /* Season Projections */
 const ordinal = (n) => `${n}${["th", "st", "nd", "rd"][(n % 100 >> 3) ^ 1 && n % 10 < 4 ? n % 10 : 0]}`;
-const lbl = (l) => (l === 0 ? "Start" : l === "live" || (typeof l === "string" && l[0] === "d") ? "Live" : `Wk ${l}`);
+const lbl = (l) => (l === 0 ? "Start" : l === "p0" ? "Playoffs" : l === "p1" ? "PO Wk 1" : l === "p2" ? "PO Wk 2" : l === "pf" ? "Final" : l === "live" || (typeof l === "string" && l[0] === "d") ? "Live" : `Wk ${l}`);
 
 function spark(trail, isOrdinal = false) {
   if (!trail || !trail.length) return "";
@@ -31,7 +31,7 @@ const MARKETS = {
     key: "title",
     label: "Title Odds",
     title: "Championship Odds",
-    desc: "Chance of finishing 1st in the regular season.",
+    desc: "Chance of winning the championship: finish top 4, then win the semifinal and the two-week final.",
     series: (t) => t.trail_title || (t.finish ? [t.finish[0]] : [t.p_title || 0]),
     current: (t) => t.p_title ?? (t.finish ? t.finish[0] : 0),
     sort: (a, b) => (b.p_title ?? 0) - (a.p_title ?? 0) || b.proj_wins - a.proj_wins,
@@ -51,9 +51,9 @@ const MARKETS = {
   },
   last: {
     key: "last",
-    label: "Chance of Last",
-    title: "Odds of Finishing Last",
-    desc: "Chance of finishing 10th.",
+    label: "Puzzle Me",
+    title: "Puzzle Me (Last Place)",
+    desc: "Chance of losing the Loser's Bracket final and finishing last. The loser does a puzzle in a dark closet.",
     series: (t) => t.trail_last || t.trail || [t.p_last || 0],
     current: (t) => t.p_last ?? 0,
     sort: (a, b) => (b.p_last ?? 0) - (a.p_last ?? 0) || a.proj_wins - b.proj_wins,
@@ -64,7 +64,7 @@ const MARKETS = {
     key: "finish",
     label: "Final Position",
     title: "Projected Final Position",
-    desc: "Projected finish position ladder (1st through 10th place), 1st at the top.",
+    desc: "Projected regular-season finish position ladder (1st through 10th place), 1st at the top.",
     series: (t) => t.expect,
     current: (t) => t.expect[t.expect.length - 1],
     sort: (a, b) => a.expect[a.expect.length - 1] - b.expect[b.expect.length - 1],
@@ -194,7 +194,7 @@ function drawMarket(d) {
     cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.style.display = "";
     const sorted = [...d.teams].sort((a, b) => (!mkt.isOrdinal ? (series(b)[i] ?? 0) - (series(a)[i] ?? 0) : (series(a)[i] ?? 10) - (series(b)[i] ?? 10))).slice(0, 5);
     const rows = sorted.map((t) => `<div><i style="background:${color(t)}"></i>${esc(t.owner)}<b>${mkt.format(series(t)[i])}</b></div>`).join("");
-    const tipLabel = (l) => (l === 0 ? "Preseason" : l === "live" || (typeof l === "string" && l[0] === "d") ? `Week ${d.weeks_done + 1 || 2} (Live)` : `Week ${l}`);
+    const tipLabel = (l) => (l === 0 ? "Preseason" : l === "p0" ? "Playoffs" : l === "p1" ? "Playoff Week 1" : l === "p2" ? "Playoff Week 2" : l === "pf" ? "Final" : l === "live" || (typeof l === "string" && l[0] === "d") ? `Week ${d.weeks_done + 1 || 2} (Live)` : `Week ${l}`);
     tip.innerHTML = `<strong>${tipLabel(d.trail_labels[i])}</strong>${rows}`;
     tip.style.display = "block";
     const tw = tip.offsetWidth, px = x(i);
@@ -210,7 +210,6 @@ function updateRaceTable(d) {
   if (!wrap) return;
   const mode = S.raceMode && MARKETS[S.raceMode] ? S.raceMode : "title";
   const mkt = MARKETS[mode];
-  const finish = (t) => (t.rank_p10 === t.rank_p90 ? ordinal(t.rank_med) : `${ordinal(t.rank_p10)} to ${ordinal(t.rank_p90)}`);
 
   const teams = [...d.teams].sort(mkt.sort);
 
@@ -222,8 +221,11 @@ function updateRaceTable(d) {
         <th class="hide-sm">Proj. Wins</th>
         <th class="${mode === "title" ? "mk-col-active" : ""}">Title Odds</th>
         <th class="${mode === "playoffs" ? "mk-col-active" : ""}">Playoffs</th>
-        <th class="${mode === "last" ? "mk-col-active" : ""}">Last Place</th>
-        <th class="hide-sm ${mode === "finish" ? "mk-col-active" : ""}">Likely Finish</th>
+        <th class="hide-sm">Title If In</th>
+        <th class="hide-sm">9–10</th>
+        <th class="${mode === "last" ? "mk-col-active" : ""}">Puzzle Me</th>
+        <th class="hide-sm">Last If Out</th>
+        <th class="hide-sm">Outcome</th>
         <th>Trail</th>
       </tr>
     </thead>
@@ -231,14 +233,21 @@ function updateRaceTable(d) {
       ${teams.map((t) => {
         const s = mkt.series(t);
         const cellBar = (p, isActive) => `<div class="rbar${isActive ? "" : " rbar-idle"}"><i style="width:${isActive ? Math.max(p * 100, p > 0 ? 2 : 0) : 0}%"></i><span>${pct(p, true)}</span></div>`;
+        const cond = (v) => (v == null ? "—" : pct(v, true));
+        const b = t.buckets || { title: t.p_title || 0, playoffs: 0, safe: 0, last: t.p_last || 0 };
+        const seg = (v, cls, name) => (v > 0 ? `<i class="bk-${cls}" style="width:${(v * 100).toFixed(1)}%" title="${name} ${pct(v, true)}"></i>` : "");
+        const bucketBar = `<div class="buckets" role="img" aria-label="Title ${pct(b.title, true)}, playoffs ${pct(b.playoffs, true)}, safe ${pct(b.safe, true)}, Puzzle Me ${pct(b.last, true)}">${seg(b.title, "title", "Title")}${seg(b.playoffs, "playoffs", "Playoffs")}${seg(b.safe, "safe", "Safe")}${seg(b.last, "last", "Puzzle Me")}</div>`;
         return `<tr>
           <td class="l"><b>${esc(t.name)}</b><span class="sub">${esc(t.owner)}<span class="show-sm"> · ${fmtRec(t.record)}</span></span>${t.out_names?.length ? `<span class="sub">Out: ${esc(t.out_names.slice(0, 3).join(", "))}${t.out_names.length > 3 ? ` +${t.out_names.length - 3}` : ""}</span>` : ""}</td>
           <td class="hide-sm" data-v="${t.record[0]}">${fmtRec(t.record)}</td>
           <td class="hide-sm" data-v="${t.proj_wins}">${t.proj_wins.toFixed(1)}</td>
           <td data-v="${t.p_title ?? 0}" class="${mode === "title" ? "mk-col-active" : ""}">${cellBar(t.p_title ?? 0, mode === "title")}</td>
           <td data-v="${t.p_playoffs ?? 0}" class="${mode === "playoffs" ? "mk-col-active" : ""}">${cellBar(t.p_playoffs ?? 0, mode === "playoffs")}</td>
+          <td class="hide-sm" data-v="${t.p_title_if_in ?? -1}">${cond(t.p_title_if_in)}</td>
+          <td class="hide-sm" data-v="${t.p_910 ?? 0}">${pct(t.p_910 || 0, true)}</td>
           <td data-v="${t.p_last ?? 0}" class="${mode === "last" ? "mk-col-active" : ""}">${cellBar(t.p_last ?? 0, mode === "last")}</td>
-          <td class="hide-sm ${mode === "finish" ? "mk-col-active" : ""}" data-v="${t.rank_med}">${finish(t)}</td>
+          <td class="hide-sm" data-v="${t.p_last_if_out ?? -1}">${cond(t.p_last_if_out)}</td>
+          <td class="hide-sm" data-v="${t.p_title ?? 0}">${bucketBar}</td>
           <td class="trail" data-v="${s[s.length - 1] ?? 0}">${spark(s, mkt.isOrdinal)}</td>
         </tr>`;
       }).join("")}
@@ -269,7 +278,7 @@ function race() {
 
   panel().innerHTML = `
     <h1>${d.season} Season Projections</h1>
-    <div class="sub">${d.complete ? "Final season outcome. Line trails track each team's probability progression week by week." : `10,000 simulations from current strengths and remaining schedule. ${d.live ? "Current week reflects live matchup win probabilities." : ""}`}</div>
+    <div class="sub">${d.complete ? "Final season outcome. Line trails track each team's probability progression week by week." : `10,000 simulations of the rest of the season, playoffs and the Loser's Bracket included. ${d.live ? "Current week reflects live matchup win probabilities." : ""}`}</div>
 
     <div class="card market mt-4" id="market"></div>
 
